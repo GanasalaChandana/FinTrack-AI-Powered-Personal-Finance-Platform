@@ -237,7 +237,7 @@ export default function LandingPage() {
           </p>
 
           <p className="fade-up" style={{fontSize:14,color:"#64748b",marginBottom:36,animationDelay:"0.25s"}}>
-            Spring Boot 3.4 · Next.js 16 · PostgreSQL · 260+ tests · 2FA + rate limiting
+            Spring Boot 3.5 · Next.js 16 · PostgreSQL · 260+ tests · 2FA + rate limiting
           </p>
 
           <div className="fade-up" style={{display:"flex",gap:12,justifyContent:"center",flexWrap:"wrap",marginBottom:12,animationDelay:"0.3s"}}>
@@ -649,7 +649,7 @@ export default function LandingPage() {
           </div>
           <div style={{borderTop:"1px solid rgba(255,255,255,0.05)",paddingTop:24,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}>
             <p style={{fontSize:13,color:"#94a3b8"}}>© 2026 FinTrack. All rights reserved.</p>
-            <p style={{fontSize:13,color:"#94a3b8"}}>Spring Boot 3.4 · Next.js 16 · PostgreSQL · 260+ tests</p>
+            <p style={{fontSize:13,color:"#94a3b8"}}>Spring Boot 3.5 · Next.js 16 · PostgreSQL · 260+ tests</p>
           </div>
         </div>
       </footer>

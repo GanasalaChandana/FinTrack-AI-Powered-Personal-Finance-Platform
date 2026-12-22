@@ -63,7 +63,7 @@ jobs:
 
       - name: Keep for 30 days
         if: steps.check.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ env.FILE }}
           path: ${{ env.FILE }}

@@ -1,6 +1,7 @@
 // components/CSVImportModal.tsx — Smart bank CSV importer
 // Step 1: Upload  →  Step 2: Map columns  →  Step 3: Preview & import
 "use client";
+import { isDayFirst, toIsoDate } from "@/lib/utils/csvDates";
 import { downloadSampleCsv } from "@/lib/utils/sampleCsv";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
@@ -185,10 +186,11 @@ function autoCategorize(merchant: string, desc: string): string {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function applyMapping(rows: Record<string, string>[], map: ColumnMap): MappedRow[] {
+  const dayFirst = isDayFirst(rows.map(row => row[map.date] ?? ""));
   return rows.map(row => {
     const merchant    = (row[map.merchant] ?? row[map.description] ?? "").trim();
     const description = (row[map.description] ?? row[map.merchant] ?? "").trim();
-    const date        = (row[map.date] ?? "").trim();
+    const date        = toIsoDate(row[map.date] ?? "", dayFirst);
     const rawAmt      = parseFloat((row[map.amount] ?? "0").replace(/[,$\s]/g, "")) || 0;
     const rawType     = (row[map.type] ?? "").toLowerCase();
     const rawCat      = (row[map.category] ?? "").trim();
@@ -296,6 +298,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   const [parsed,     setParsed]     = useState<Parsed | null>(null);
   const [colMap,     setColMap]     = useState<ColumnMap>({ date:"",merchant:"",description:"",amount:"",type:"",category:"",paymentMethod:"" });
   const [mapped,     setMapped]     = useState<MappedRow[]>([]);
+  const [unreadRows, setUnreadRows] = useState(0);
   const [error,      setError]      = useState<string | null>(null);
   const [note,       setNote]       = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -368,8 +371,10 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
     setError(null);
     const rows = applyMapping(parsed.rows, colMap);
     if (rows.length === 0) {
-      setError("No valid rows found after mapping. Check your column selections."); return;
+      setError("No valid rows found after mapping. Check that the Date and Amount columns are the right ones."); return;
     }
+    const unread = parsed.rows.length - rows.length;
+    setUnreadRows(unread);
     setMapped(rows);
     setStep("preview");
   };
@@ -570,6 +575,12 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
                   Categories auto-detected — click to change
                 </div>
               </div>
+
+              {unreadRows > 0 && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  {unreadRows} {unreadRows === 1 ? "row was" : "rows were"} left out: no readable date or amount.
+                </p>
+              )}
 
               <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
                 <div className="overflow-x-auto max-h-80">

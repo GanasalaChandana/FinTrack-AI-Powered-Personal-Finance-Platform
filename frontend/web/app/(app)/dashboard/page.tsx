@@ -33,6 +33,7 @@ import { TransactionModal, type ModalTransaction } from "@/components/modals/Tra
 import { CSVImportModal, type CSVRow } from "@/components/CSVImportModal";
 import { EMPTY_LINKED, fetchLinkedNetWorth, hasLinked, manualNetWorth } from "@/lib/netWorth";
 import { sampleCsv } from "@/lib/utils/sampleCsv";
+import { withoutDuplicates } from "@/lib/utils/importDuplicates";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 import { OnboardingWizard, shouldShowOnboarding } from "@/components/OnboardingWizard";
 import { getUser, isAuthenticated as checkAuth, transactionsAPI, budgetsAPI, goalsAPI, authAPI, type Budget, type Transaction, type Goal } from "@/lib/api";
@@ -415,7 +416,24 @@ export default function DashboardPage() {
       return;
     }
 
-    // 2. Only now clear, if asked
+    // 2. Leave out what's already saved (the same or an overlapping statement)
+    let toImport = valid;
+    let duplicates = 0;
+    if (!clearFirst) {
+      try {
+        const existing = await transactionsAPI.getAll();
+        ({ fresh: toImport, duplicates } = withoutDuplicates(valid, Array.isArray(existing) ? existing : []));
+      } catch {
+        toast.error("Couldn't check for transactions you already have, so nothing was imported. Please try again.");
+        return;
+      }
+      if (toImport.length === 0) {
+        toast.info(`Nothing new: all ${valid.length} transactions in this file are already in FinTrack.`);
+        return;
+      }
+    }
+
+    // 3. Only now clear, if asked
     if (clearFirst) {
       // Clear each independently so one failure doesn't block the others
       const [txErr, budgetErr, goalErr] = await Promise.all([
@@ -428,13 +446,13 @@ export default function DashboardPage() {
       if (goalErr)   toast.error("Failed to clear existing goals");
     }
 
-    // 3. One request for all rows; the server saves them in the background
+    // 4. One request for all rows; the server saves them in the background
     //    (was one request per row, so a big file meant thousands of requests)
     let imported = 0;
     let importError: string | undefined;
     try {
-      if (valid.length > 50) toast.info(`Importing ${valid.length} transactions…`);
-      const job = await transactionsAPI.importAll(valid);
+      if (toImport.length > 50) toast.info(`Importing ${toImport.length} transactions…`);
+      const job = await transactionsAPI.importAll(toImport);
       imported = job.imported;
       importError = job.error;
     } catch (e) {
@@ -445,15 +463,16 @@ export default function DashboardPage() {
     // Notify Goals & Budgets page to refetch so spent amounts stay in sync
     if (typeof window !== "undefined") window.dispatchEvent(new Event("fintrack-transactions-changed"));
     const skipped = rows.length - valid.length;
-    const failed = valid.length - imported;
+    const failed = toImport.length - imported;
+    const already = duplicates > 0 ? ` · ${duplicates} already in FinTrack, not added again` : "";
     if (imported === 0) {
       toast.error(importError ? `Import failed: ${importError}` : "Import failed — no transactions could be saved. Please try again.");
     } else if (failed > 0 || skipped > 0) {
       toast.warning(`Imported ${imported} of ${rows.length} rows` +
         (failed > 0 ? ` · ${failed} failed to save` : "") +
-        (skipped > 0 ? ` · ${skipped} skipped (missing date, merchant or amount)` : ""));
+        (skipped > 0 ? ` · ${skipped} skipped (missing date, merchant or amount)` : "") + already);
     } else {
-      toast.success(`Imported ${imported} transactions — go to Goals & Budgets to set your own budgets!`);
+      toast.success(`Imported ${imported} transactions` + (already || " — go to Goals & Budgets to set your own budgets!"));
     }
   };
 

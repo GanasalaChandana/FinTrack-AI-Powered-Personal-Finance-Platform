@@ -21,6 +21,13 @@ import {
   Server
 } from 'lucide-react';
 
+/** For replies that aren't the API's own JSON, e.g. the host's error page during an outage. */
+function serverErrorText(status: number): string {
+  return status >= 502 && status <= 504
+    ? "FinTrack's server is unavailable right now. It isn't your email or password. Please try again later."
+    : `Something went wrong on our side (error ${status}). Please try again.`;
+}
+
 // Helper function to wake up the backend
 const wakeUpBackend = async (apiUrl: string): Promise<boolean> => {
   try {
@@ -236,7 +243,7 @@ function AuthPageContent() {
           const errorData = await res.json();
           errorMessage = errorData.message || errorData.error || errorMessage;
         } catch {
-          errorMessage = `Server error (${res.status}). Please try again.`;
+          errorMessage = serverErrorText(res.status);
         }
         
         throw new Error(errorMessage);
@@ -389,7 +396,7 @@ function AuthPageContent() {
           const errorData = await response.json();
           errorMessage = errorData.message || errorData.error || errorMessage;
         } catch {
-          errorMessage = `Server error (${response.status})`;
+          errorMessage = serverErrorText(response.status);
         }
         
         throw new Error(errorMessage);

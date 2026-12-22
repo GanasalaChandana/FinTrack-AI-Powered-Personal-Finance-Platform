@@ -8,7 +8,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/GanasalaChandana/FinTrack-AI-Powered-Personal-Finance-Platform/ci.yml?branch=main&style=flat-square&label=CI&logo=github)](https://github.com/GanasalaChandana/FinTrack-AI-Powered-Personal-Finance-Platform/actions)
 &nbsp;
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot%203.4-Java%2017-6db33f?style=flat-square&logo=spring)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot%203.5-Java%2017-6db33f?style=flat-square&logo=spring)](https://spring.io/projects/spring-boot)
 &nbsp;
 [![Next.js](https://img.shields.io/badge/Next.js%2016-TypeScript-black?style=flat-square&logo=nextdotjs)](https://nextjs.org/)
 &nbsp;
@@ -162,7 +162,7 @@ flowchart TD
         end
     end
 
-    subgraph BE["☁️ Backend — Render (Spring Boot 3.4 · Java 17)"]
+    subgraph BE["☁️ Backend — Render (Spring Boot 3.5 · Java 17)"]
         direction TB
         rl["LoginRateLimiter\nPer-IP + per-account sliding window"]
         jwt["JwtAuthFilter\nHS256 verify · expiry check"]
@@ -287,7 +287,7 @@ Output: "📊 Projected $3,855 vs $3,150 budget — $705 over.
 | Layer | Technologies |
 |---|---|
 | **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS, Recharts, React Hook Form, Tesseract.js |
-| **Backend** | Spring Boot 3.4, Java 17, Spring Security, Spring Data JPA, Maven |
+| **Backend** | Spring Boot 3.5, Java 17, Spring Security, Spring Data JPA, Maven |
 | **Database** | PostgreSQL (Supabase) with Flyway migrations V1–V16; Hibernate only validates the schema (`ddl-auto=validate`) |
 | **Auth** | JWT HS256 in HttpOnly cookies, Google sign-in, TOTP two-factor, BCrypt, Refresh Token Rotation, per-IP + per-account Rate Limiting |
 | **Integrations** | Plaid (bank data), Brevo (email over HTTPS), Web Push (RFC 8291 / 8292, no third-party library) |

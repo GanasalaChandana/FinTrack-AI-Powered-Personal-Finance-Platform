@@ -100,7 +100,7 @@ test.describe('FinTrack Smoke Tests', () => {
   /* 8b ─ Investments page loads, with holdings or the empty state */
   test('navigate to Investments', async ({ page }) => {
     await navTo(page, '/investments', /investments/);
-    await expect(page.getByRole('heading', { name: 'Investments' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: 'Investments', exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('button', { name: /add holding/i }).first()).toBeVisible({ timeout: 10_000 });
   });
 

@@ -1,7 +1,8 @@
 // components/CSVImportModal.tsx — Smart bank CSV importer
 // Step 1: Upload  →  Step 2: Map columns  →  Step 3: Preview & import
 "use client";
-import { isDayFirst, toIsoDate } from "@/lib/utils/csvDates";
+import { detectColumns, EMPTY_MAP, mapRows, parseBankCsv, type BankRow, type ColumnMap, type ParsedCsv } from "@/lib/utils/bankCsv";
+import { fromBankCategory } from "@/lib/utils/bankCategories";
 import { downloadSampleCsv } from "@/lib/utils/sampleCsv";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
@@ -32,131 +33,11 @@ export interface CSVImportModalProps {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Internal types
-// ─────────────────────────────────────────────────────────────────────────────
-
-interface Parsed {
-  headers: string[];
-  rows: Record<string, string>[];
-}
-
-interface ColumnMap {
-  date: string;
-  merchant: string;
-  description: string;
-  amount: string;
-  type: string;
-  category: string;
-  paymentMethod: string;
-}
-
-interface MappedRow {
-  date: string;
-  merchant: string;
-  description: string;
-  amount: number;
-  type: "income" | "expense";
-  category: string;
-  paymentMethod: string;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Robust CSV parser (handles quoted commas, CRLF, BOM)
-// ─────────────────────────────────────────────────────────────────────────────
-
-function parseCSVRobust(text: string): Parsed {
-  // Strip BOM
-  const clean = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-
-  const parseRow = (line: string): string[] => {
-    const cells: string[] = [];
-    let cur = "";
-    let inQuote = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuote && line[i + 1] === '"') { cur += '"'; i++; }
-        else inQuote = !inQuote;
-      } else if (ch === "," && !inQuote) {
-        cells.push(cur.trim());
-        cur = "";
-      } else {
-        cur += ch;
-      }
-    }
-    cells.push(cur.trim());
-    return cells;
-  };
-
-  const lines = clean.split("\n").filter(l => l.trim());
-  if (lines.length === 0) throw new Error("CSV file is empty.");
-  if (lines.length < 2) throw new Error("CSV has no data rows (only a header).");
-
-  const headers = parseRow(lines[0]);
-  const rows: Record<string, string>[] = [];
-
-  for (let i = 1; i < lines.length; i++) {
-    const vals = parseRow(lines[i]);
-    if (vals.every(v => v === "")) continue;
-    const row: Record<string, string> = {};
-    headers.forEach((h, idx) => { row[h] = vals[idx] ?? ""; });
-    rows.push(row);
-  }
-
-  return { headers, rows };
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Auto-detect column mapping
-// ─────────────────────────────────────────────────────────────────────────────
-
-const ALIASES: Record<keyof ColumnMap, string[]> = {
-  date:        ["date","transaction date","trans date","post date","settlement date","value date","posted","booked date","trn date"],
-  merchant:    ["merchant","payee","name","description","reference","memo","narration","beneficiary","to"],
-  description: ["description","details","transaction description","memo","note","narration","remarks"],
-  amount:      ["amount","transaction amount","debit","credit","value","sum","total","net amount","payment"],
-  type:        ["type","transaction type","credit/debit","debit/credit","cr/dr","dr/cr","direction"],
-  category:    ["category","tag","label","group","type"],
-  // Not plain "payment" — some banks call the amount column that
-  paymentMethod: ["payment method","payment type","payment mode","paid with","account","account name","card","card name","card number","method","source","instrument"],
-};
-
-function autoDetectMapping(headers: string[]): ColumnMap {
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, " ").trim();
-  const best = (field: keyof ColumnMap): string => {
-    for (const alias of ALIASES[field]) {
-      const match = headers.find(h => norm(h) === alias);
-      if (match) return match;
-    }
-    // partial match
-    for (const alias of ALIASES[field]) {
-      const match = headers.find(h => norm(h).includes(alias) || alias.includes(norm(h)));
-      if (match) return match;
-    }
-    return "";
-  };
-  const map: ColumnMap = {
-    date:        best("date"),
-    merchant:    best("merchant"),
-    description: best("description"),
-    amount:      best("amount"),
-    type:        best("type"),
-    category:    best("category"),
-    paymentMethod: best("paymentMethod"),
-  };
-  // Never reuse a column already picked for another field
-  const used = [map.date, map.merchant, map.description, map.amount, map.type, map.category];
-  if (used.includes(map.paymentMethod)) map.paymentMethod = "";
-  // "Type" (expense/income) is not a category: leave category empty so it's worked out from the merchant
-  if (map.category && map.category === map.type) map.category = "";
-  return map;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Auto-categorize by merchant/description keywords
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CAT_RULES: Array<{ kw: string[]; cat: string }> = [
+  { kw:["kroger","aldi","whole foods","wholefds","trader joe","safeway","publix","h-e-b","heb","wegmans","sprouts","food lion","albertsons","tom thumb","winco","meijer","stop & shop","giant eagle","harris teeter","grocery","groceries","supermarket","patel brothers"],cat:"Food & Dining"},
   { kw:["starbucks","dunkin","tim hortons","coffee","tea","café","cafe","mcdonald","burger king","kfc","taco bell","wendy","subway","chipotle","domino","pizza","sushi","ramen","panda express","chili","applebee","ihop","waffle house","cheesecake factory","olive garden","red lobster","outback","doordash","grubhub","ubereats","postmates","deliveroo","instacart grocery","restaurant","diner","bistro","grill","eatery","bakery","buffet","noodle","shawarma"],cat:"Food & Dining"},
   { kw:["netflix","spotify","hulu","disney+","disney plus","hbo","apple tv","peacock","paramount","amazon prime video","youtube premium","twitch","xbox","playstation","steam","nintendo","game","cinema","amc","regal","theater","theatre","concert","ticketmaster","stubhub","live nation"],cat:"Entertainment"},
   { kw:["shell","chevron","exxon","bp","mobil","sunoco","valero","marathon","speedway","pilot","loves","wawa","gas station","fuel","petrol","uber","lyft","grab","taxi","transit","mta","bart","cta","metro","bus pass","train","amtrak","parking","lot","garage","ez-pass","fastrak","toll"],cat:"Transportation"},
@@ -173,51 +54,24 @@ const CAT_RULES: Array<{ kw: string[]; cat: string }> = [
   { kw:["dividend","interest earned","investment return","robinhood","fidelity","vanguard","schwab","etrade"],cat:"Investment"},
 ];
 
+/** Short keywords must be whole words, or "tea" finds "steam" and "gap" finds "singapore". */
+function mentions(text: string, keyword: string): boolean {
+  let at = text.indexOf(keyword);
+  if (keyword.length > 4) return at >= 0;
+  const letter = (c: string | undefined) => !!c && /[a-z]/.test(c);
+  for (; at >= 0; at = text.indexOf(keyword, at + 1)) {
+    if (!letter(text[at - 1]) && !letter(text[at + keyword.length])) return true;
+  }
+  return false;
+}
+
 function autoCategorize(merchant: string, desc: string): string {
   const text = `${merchant} ${desc}`.toLowerCase();
   for (const { kw, cat } of CAT_RULES) {
-    if (kw.some(k => text.includes(k))) return cat;
+    if (kw.some(k => mentions(text, k))) return cat;
   }
   return "Other";
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Apply mapping & derive type / category
-// ─────────────────────────────────────────────────────────────────────────────
-
-function applyMapping(rows: Record<string, string>[], map: ColumnMap): MappedRow[] {
-  const dayFirst = isDayFirst(rows.map(row => row[map.date] ?? ""));
-  return rows.map(row => {
-    const merchant    = (row[map.merchant] ?? row[map.description] ?? "").trim();
-    const description = (row[map.description] ?? row[map.merchant] ?? "").trim();
-    const date        = toIsoDate(row[map.date] ?? "", dayFirst);
-    const rawAmt      = parseFloat((row[map.amount] ?? "0").replace(/[,$\s]/g, "")) || 0;
-    const rawType     = (row[map.type] ?? "").toLowerCase();
-    const rawCat      = (row[map.category] ?? "").trim();
-    const paymentMethod = map.paymentMethod ? (row[map.paymentMethod] ?? "").trim().slice(0, 100) : "";
-
-    // Infer type from amount sign or Type column
-    let type: "income" | "expense";
-    if (rawType.includes("credit") || rawType.includes("income") || rawType === "cr") {
-      type = "income";
-    } else if (rawType.includes("debit") || rawType.includes("expense") || rawType === "dr") {
-      type = "expense";
-    } else {
-      // Chase exports negative for expenses, positive for income
-      type = rawAmt >= 0 ? "income" : "expense";
-    }
-
-    const amount   = Math.abs(rawAmt);
-    const category = rawCat || autoCategorize(merchant, description);
-
-    return { date, merchant, description, amount, type, category, paymentMethod };
-  }).filter(r => r.date && r.amount > 0);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Sample CSV download
-// ─────────────────────────────────────────────────────────────────────────────
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 // "How do I get my file?" — steps for the user's bank
@@ -275,6 +129,7 @@ const REQUIRED_FIELDS: Array<{ key: keyof ColumnMap; label: string; required: bo
   { key: "date",        label: "Date",         required: true  },
   { key: "merchant",    label: "Merchant/Payee",required: true  },
   { key: "amount",      label: "Amount",        required: true  },
+  { key: "credit",      label: "Money in (if separate)", required: false },
   { key: "type",        label: "Income/Expense",required: false },
   { key: "category",    label: "Category",      required: false },
   { key: "description", label: "Description",   required: false },
@@ -295,10 +150,12 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   sampleData: _sampleData, // kept for compat, we use our own sample
 }) => {
   const [step,       setStep]       = useState<Step>("upload");
-  const [parsed,     setParsed]     = useState<Parsed | null>(null);
-  const [colMap,     setColMap]     = useState<ColumnMap>({ date:"",merchant:"",description:"",amount:"",type:"",category:"",paymentMethod:"" });
-  const [mapped,     setMapped]     = useState<MappedRow[]>([]);
+  const [parsed,     setParsed]     = useState<ParsedCsv | null>(null);
+  const [colMap,     setColMap]     = useState<ColumnMap>(EMPTY_MAP);
+  const [mapped,     setMapped]     = useState<BankRow[]>([]);
   const [unreadRows, setUnreadRows] = useState(0);
+  const [cardPayments, setCardPayments] = useState(0);
+  const [swapped,    setSwapped]    = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [note,       setNote]       = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -311,7 +168,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setStep("upload"); setParsed(null);
-      setColMap({ date:"",merchant:"",description:"",amount:"",type:"",category:"",paymentMethod:"" });
+      setColMap(EMPTY_MAP);
       setMapped([]); setError(null); setNote(null); setFileName("");
       document.body.style.overflow = "hidden";
     } else {
@@ -344,9 +201,9 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
       } else {
         const text = await file.text();
         // OFX/QFX (the "Quicken" / "Money" download most banks offer) or CSV
-        result = looksLikeOfx(file.name, text) ? parseOfx(text) : parseCSVRobust(text);
+        result = looksLikeOfx(file.name, text) ? parseOfx(text) : parseBankCsv(text);
       }
-      const detectedMap = autoDetectMapping(result.headers);
+      const detectedMap = detectColumns(result.headers);
       setParsed(result);
       setColMap(detectedMap);
       setFileName(file.name);
@@ -363,19 +220,28 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
 
   // ── Proceed from mapping step ──────────────────────────────────────────────
 
+  /** Works out the preview; false when no row could be read. */
+  const showRows = (swap: boolean): boolean => {
+    if (!parsed) return false;
+    const result = mapRows(parsed.rows, colMap, (bankCategory, merchant, desc) =>
+      bankCategory ? fromBankCategory(bankCategory) : autoCategorize(merchant, desc), swap);
+    if (result.rows.length === 0) return false;
+    setMapped(result.rows);
+    setUnreadRows(result.unread);
+    setCardPayments(result.cardPayments);
+    setSwapped(swap);
+    return true;
+  };
+
   const proceedToPreview = () => {
     if (!parsed) return;
     if (!colMap.date || !colMap.merchant || !colMap.amount) {
       setError("Please map at least: Date, Merchant/Payee, and Amount."); return;
     }
     setError(null);
-    const rows = applyMapping(parsed.rows, colMap);
-    if (rows.length === 0) {
+    if (!showRows(false)) {
       setError("No valid rows found after mapping. Check that the Date and Amount columns are the right ones."); return;
     }
-    const unread = parsed.rows.length - rows.length;
-    setUnreadRows(unread);
-    setMapped(rows);
     setStep("preview");
   };
 
@@ -576,9 +442,23 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
                 </div>
               </div>
 
-              {unreadRows > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+                <span>
+                  {(["expense", "income"] as const).map((t, i) => {
+                    const of = mapped.filter((r) => r.type === t);
+                    return `${i ? " · " : ""}${t === "expense" ? "Money out" : "Money in"}: ${of.length} (${currencySymbol()}${of.reduce((n, r) => n + r.amount, 0).toFixed(2)})`;
+                  })}
+                </span>
+                <button type="button" onClick={() => showRows(!swapped)}
+                        className="py-1 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                  Wrong way round? Swap in and out
+                </button>
+              </div>
+
+              {(unreadRows > 0 || cardPayments > 0) && (
                 <p className="text-xs text-amber-700 dark:text-amber-400">
-                  {unreadRows} {unreadRows === 1 ? "row was" : "rows were"} left out: no readable date or amount.
+                  {unreadRows > 0 && `${unreadRows} ${unreadRows === 1 ? "row was" : "rows were"} left out: no readable date or amount. `}
+                  {cardPayments > 0 && `${cardPayments} card ${cardPayments === 1 ? "payment was" : "payments were"} left out: paying the card isn't income.`}
                 </p>
               )}
 
@@ -615,7 +495,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
                               onChange={e => setRowCategory(i, e.target.value)}
                               className="text-[11px] px-1.5 py-1 border border-gray-200 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 max-w-[130px]"
                             >
-                              {CATEGORY_OPTIONS.map(c => <option key={c} value={c}>{c}</option>)}
+                              {(CATEGORY_OPTIONS.includes(row.category) ? CATEGORY_OPTIONS : [row.category, ...CATEGORY_OPTIONS]).map(c => <option key={c} value={c}>{c}</option>)}
                             </select>
                           </td>
                           {colMap.paymentMethod && (
@@ -652,7 +532,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
         </div>
 
         {/* ── Footer ──────────────────────────────────────────────────────── */}
-        <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 flex gap-3 bg-white dark:bg-gray-900">
+        <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap gap-3 bg-white dark:bg-gray-900">
           {step === "map" && (
             <>
               <button onClick={() => setStep("upload")}

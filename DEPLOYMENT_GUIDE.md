@@ -60,13 +60,18 @@ Environment variables:
 
 The backend only accepts browser requests from an explicit allow-list in `SecurityConfig.corsConfigurationSource()`: localhost dev ports, the Vercel production domain and its preview URLs. **If you serve the frontend from another domain (for example a custom domain), add it to that list and redeploy the backend** — otherwise the browser blocks every API call.
 
-## 2a. Keeping the free backend awake
+## 2a. Free-plan limits: sleep, hours and pausing
 
-Render's free tier sleeps after 15 minutes without traffic, and the next visitor waits about a minute.
-GitHub's scheduled `keep-alive.yml` helps but GitHub often delays it by hours. A free external monitor is
-reliable: create an HTTP monitor at [UptimeRobot](https://uptimerobot.com) for
-`https://<your-api>.onrender.com/actuator/health` every 5 minutes. One always-on service is ~730
-instance hours a month, inside Render's free 750.
+- **Sleep:** Render's free tier sleeps after 15 minutes without traffic, and the next visitor waits about a minute.
+- **Hours:** Render gives 750 free instance hours a month, **shared by all free services in the workspace**. One
+  service kept awake all month uses ~730, so with a second free service the hours run out around three weeks in, and
+  Render suspends every free service until the next month. Don't point an uptime monitor (e.g. UptimeRobot) at the
+  backend every few minutes unless it is the only free service. A paid instance removes both limits.
+- **Pausing:** Supabase pauses free projects after about a week without activity. The backend then fails to start with
+  `tenant/user postgres.<id> not found`; restore the project in the Supabase dashboard, then restart the backend.
+
+`.github/workflows/uptime-check.yml` calls `/actuator/health` twice a day and fails when the backend is down, so GitHub
+can email you.
 
 ## 2b. Database backups
 

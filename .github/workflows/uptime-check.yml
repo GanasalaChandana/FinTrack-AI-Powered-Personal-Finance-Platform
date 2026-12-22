@@ -1,0 +1,40 @@
+name: Backend uptime check
+
+# Twice a day: is the live API answering? The job FAILS when it isn't, so GitHub can
+# email about it (Settings -> Notifications -> Actions, on your GitHub account).
+#
+# It deliberately doesn't keep the service awake. Render's 750 free instance hours a
+# month are shared by every free service in the workspace: one kept awake all month uses
+# ~730 of them, and when they run out Render suspends all of them until the next month.
+# Each check also touches the database, so a quiet Supabase free project isn't idle for
+# a week and paused. (GitHub disables scheduled jobs after 60 days without commits.)
+on:
+  schedule:
+    - cron: '47 4,16 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the API health endpoint
+        env:
+          API_URL: ${{ secrets.E2E_API_URL || 'https://fintrack-api-e9ee.onrender.com' }}
+        run: |
+          # A sleeping free service takes a minute or two to start, so allow several tries
+          code=000
+          for i in 1 2 3 4; do
+            code=$(curl -s -o body.txt -w '%{http_code}' --max-time 100 "$API_URL/actuator/health") || true
+            echo "attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            if grep -qi 'service has been suspended' body.txt 2>/dev/null; then
+              echo "::error::Render has suspended the backend. Check Billing in the Render dashboard: the free instance hours may be used up."
+              exit 1
+            fi
+            sleep "${RETRY_WAIT:-20}"
+          done
+          echo "::error::The backend is down (HTTP $code). Check the Render logs, and that the Supabase project isn't paused."
+          exit 1

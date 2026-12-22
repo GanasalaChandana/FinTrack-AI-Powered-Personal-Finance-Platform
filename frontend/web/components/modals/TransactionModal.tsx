@@ -1,5 +1,6 @@
 "use client";
 
+import { localISO } from "@/lib/dates";
 import { useState, useEffect, useRef } from "react";
 import { X, DollarSign, Calendar, Tag, FileText, CreditCard, TrendingUp, TrendingDown, Sparkles, Loader2, Clock, CheckCircle } from "lucide-react";
 import { apiRequest } from "@/lib/api";
@@ -83,7 +84,7 @@ export function TransactionModal({ isOpen, onClose, onSave, transaction, mode = 
     type: "expense",
     category: "",
     amount: 0,
-    date: new Date().toISOString().split("T")[0],
+    date: localISO(),
     merchant: "",
     description: "",
     status: "completed",
@@ -122,7 +123,7 @@ export function TransactionModal({ isOpen, onClose, onSave, transaction, mode = 
       // Support prefill for duplicate — strip the id
       setFormData(transaction
         ? { ...transaction, id: undefined }
-        : { type: "expense", category: "", amount: 0, date: new Date().toISOString().split("T")[0], merchant: "", description: "", status: "completed", notes: "", tags: "", paymentMethod: "" }
+        : { type: "expense", category: "", amount: 0, date: localISO(), merchant: "", description: "", status: "completed", notes: "", tags: "", paymentMethod: "" }
       );
       setAiSuggested(false); setSuggestion(null);
     }
@@ -223,7 +224,7 @@ export function TransactionModal({ isOpen, onClose, onSave, transaction, mode = 
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
             {mode === "edit" ? "Edit Transaction" : "Add New Transaction"}
           </h2>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600"
           >

@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import { CalendarDays } from "lucide-react";
 import { Transaction } from "@/lib/api";
-import { userCurrency, currencySymbol } from "@/lib/userPrefs";
+import { currencySymbol, formatMoney } from "@/lib/userPrefs";
 
 interface Props {
   transactions: Transaction[];
@@ -18,9 +18,7 @@ interface Props {
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency", currency: userCurrency(), minimumFractionDigits: 0,
-  }).format(v);
+  formatMoney(v);
 
 function CustomTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;

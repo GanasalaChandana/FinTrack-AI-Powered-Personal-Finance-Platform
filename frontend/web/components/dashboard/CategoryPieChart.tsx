@@ -1,7 +1,7 @@
 "use client";
 import React from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { userCurrency } from "@/lib/userPrefs";
+import { formatMoney } from "@/lib/userPrefs";
 
 interface CategoryData {
   name: string;
@@ -14,11 +14,7 @@ interface CategoryPieChartProps {
 }
 
 const formatCurrency = (value: number) => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: userCurrency(),
-    minimumFractionDigits: 0,
-  }).format(value);
+  return formatMoney(value);
 };
 
 const COLORS = [

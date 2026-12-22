@@ -63,6 +63,15 @@ describe("forecastCurrentMonth", () => {
     expect(result.categories[0].spent).toBe(200);
   });
 
+  it("doesn't expect rent that's already paid to be paid again", () => {
+    const rent = ["2026-01-01", "2026-02-01", "2026-03-01"].map((d) => tx(d, 1500, "expense", "Housing"));
+    const food = ["2026-01-05", "2026-01-25", "2026-02-05", "2026-02-25", "2026-03-05"].map((d) => tx(d, 100, "expense", "Dining"));
+    const result = forecastCurrentMonth([...rent, ...food], [budget("Housing", 1600), budget("Dining", 250)]);
+
+    expect(result.projectedTotal).toBe(1700); // 1600 so far, and 100 is usual after the 11th
+    expect(result.categoriesAtRisk).toEqual([]);
+  });
+
   it("includes uncategorised spending in the total but not in any budget line", () => {
     const result = forecastCurrentMonth(
       [tx("2026-03-03", 100, "expense"), tx("2026-03-04", 100, "expense", "Dining")],

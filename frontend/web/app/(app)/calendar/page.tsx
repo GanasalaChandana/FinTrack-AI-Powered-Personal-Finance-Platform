@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { transactionsAPI, type Transaction } from "@/lib/api";
 import { detectRecurring } from "@/lib/utils/recurringDetection";
-import { userCurrency, currencySymbol } from "@/lib/userPrefs";
+import { userCurrency, currencySymbol, formatMoney } from "@/lib/userPrefs";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -19,7 +19,7 @@ const MONTH_NAMES = [
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(v);
+  formatMoney(v);
 
 // Short form ($5.2K) for the narrow day cells on phones
 const fmtCompact = (v: number) =>
@@ -304,14 +304,14 @@ export default function CalendarPage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <button
+                <button aria-label="Previous year"
                   onClick={() => setYearView(y => y - 1)}
                   className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 w-10 text-center">{yearView}</span>
-                <button
+                <button aria-label="Next year"
                   onClick={() => setYearView(y => y + 1)}
                   className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition"
                 >
@@ -389,7 +389,7 @@ export default function CalendarPage() {
         <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
           {/* Month navigation */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
-            <button
+            <button aria-label="Previous month"
               onClick={goBack}
               className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition"
             >
@@ -398,7 +398,7 @@ export default function CalendarPage() {
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">
               {MONTH_NAMES[currentMonth]} {currentYear}
             </h2>
-            <button
+            <button aria-label="Next month"
               onClick={goForward}
               className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition"
             >
@@ -534,7 +534,7 @@ export default function CalendarPage() {
                   {selectedData?.transactions.length ?? 0} transaction(s) · {selectedData?.upcomingBills.length ?? 0} upcoming bill(s)
                 </p>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={() => setSelectedDay(null)}
                 className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition"
               >

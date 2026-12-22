@@ -1,5 +1,6 @@
 "use client";
 
+import { parseDay } from "@/lib/dates";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -8,7 +9,7 @@ import {
 } from "recharts";
 import { TrendingUp, DollarSign, Loader2, ArrowUpRight } from "lucide-react";
 import { transactionsAPI, type Transaction } from "@/lib/api";
-import { userCurrency, currencySymbol, dateLocale } from "@/lib/userPrefs";
+import { currencySymbol, dateLocale, formatMoney } from "@/lib/userPrefs";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -26,7 +27,7 @@ const SOURCE_COLORS: Record<string, string> = {
 const COLOR_FALLBACK = ["#6366f1","#10b981","#f59e0b","#ec4899","#8b5cf6","#06b6d4","#84cc16","#ef4444"];
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(v);
+  formatMoney(v);
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -80,7 +81,7 @@ export default function IncomePage() {
   const filtered = useMemo(() => {
     const cutoff = new Date();
     cutoff.setMonth(cutoff.getMonth() - rangeMonths);
-    return incomeOnly.filter(t => new Date(t.date) >= cutoff);
+    return incomeOnly.filter(t => parseDay(t.date) >= cutoff);
   }, [incomeOnly, rangeMonths]);
 
   // ── Source breakdown (pie) ────────────────────────────────────────────────
@@ -102,7 +103,7 @@ export default function IncomePage() {
     // Map: sortKey → { label, total, [source]: amount }
     const map = new Map<string, { label: string; total: number; [src: string]: number | string }>();
     filtered.forEach(t => {
-      const d = new Date(t.date);
+      const d = parseDay(t.date);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       const label = MONTHS[d.getMonth()];
       if (!map.has(key)) map.set(key, { label, total: 0 });
@@ -314,13 +315,13 @@ export default function IncomePage() {
             <h3 className="text-sm font-bold text-gray-900 dark:text-white">Recent Income</h3>
             <button
               onClick={() => router.push("/transactions?type=income")}
-              className="flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+              className="-my-2 flex items-center gap-1 py-2 text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
             >
               View all <ArrowUpRight className="w-3 h-3" />
             </button>
           </div>
           <div className="divide-y divide-gray-100 dark:divide-gray-800">
-            {filtered.slice(0, 8).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((t, i) => {
+            {filtered.slice(0, 8).sort((a, b) => parseDay(b.date).getTime() - parseDay(a.date).getTime()).map((t, i) => {
               const src = t.category || "Other";
               const color = getSourceColor(src, Object.keys(SOURCE_COLORS).indexOf(src));
               return (
@@ -336,7 +337,7 @@ export default function IncomePage() {
                       {t.merchant || t.description || "Income"}
                     </p>
                     <p className="text-xs text-gray-400 dark:text-gray-500">
-                      {src} · {new Date(t.date).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" })}
+                      {src} · {parseDay(t.date).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" })}
                     </p>
                   </div>
                   <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 shrink-0">

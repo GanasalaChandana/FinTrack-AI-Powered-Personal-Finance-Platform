@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { localISO } from "@/lib/dates";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect, useCallback } from "react";
 import { DollarSign, TrendingUp, TrendingDown, Target, Wallet, PiggyBank, Loader2, Upload, BarChart3, Camera, Brain, RefreshCw, Activity, Plus, Calendar, RotateCcw, Landmark, Sparkles } from "lucide-react";
@@ -38,7 +39,7 @@ import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 import { OnboardingWizard, shouldShowOnboarding } from "@/components/OnboardingWizard";
 import { getUser, isAuthenticated as checkAuth, transactionsAPI, budgetsAPI, goalsAPI, authAPI, type Budget, type Transaction, type Goal } from "@/lib/api";
 import { errorMessage } from "@/lib/utils/errors";
-import { userCurrency } from "@/lib/userPrefs";
+import { formatMoney } from "@/lib/userPrefs";
 
 // Note: Toast is now provided by ToastProvider in app layout
 
@@ -82,7 +83,7 @@ function SkeletonChart() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const formatCurrency = (value: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(value);
+  formatMoney(value);
 
 const safePercentChange = (current: number, previous: number): number | null => {
   if (previous === 0 || isNaN(previous) || isNaN(current)) return null;
@@ -153,7 +154,7 @@ const processBudgetComparison = (budgets: Budget[], transactions: Transaction[] 
 const processCategoryBreakdown = (transactions: Transaction[], days: number) => {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - days);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = localISO(cutoff);
 
   const categoryMap = new Map<string, number>();
   transactions
@@ -179,7 +180,7 @@ const buildSparkline = (trendData: SpendingPoint[], key: "income" | "expenses" |
 const calculateStats = (transactions: Transaction[], days: number, _goalsList: Goal[]) => {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - days);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = localISO(cutoff);
 
   const filtered = transactions.filter((t) => t.date >= cutoffStr);
 
@@ -196,7 +197,7 @@ const calculateStats = (transactions: Transaction[], days: number, _goalsList: G
   // Previous period for % change
   const prevCutoff = new Date(cutoff);
   prevCutoff.setDate(prevCutoff.getDate() - days);
-  const prevCutoffStr = prevCutoff.toISOString().slice(0, 10);
+  const prevCutoffStr = localISO(prevCutoff);
 
   const prevFiltered = transactions.filter(
     (t) => t.date >= prevCutoffStr && t.date < cutoffStr
@@ -577,7 +578,7 @@ export default function DashboardPage() {
                 isLoading={isResetting}
                 icon={<RotateCcw className="w-4 h-4" />}
               >
-                Yes, Reset
+                {isDemoAccount ? "Yes, Reset" : "Yes, Clear"}
               </Button>
             </div>
           </div>
@@ -761,7 +762,7 @@ export default function DashboardPage() {
               <>
                 {/* Section header — inline style gradient bypasses Tailwind purge */}
                 <div
-                  className="flex items-center gap-4 px-5 py-3.5 rounded-2xl shadow-md"
+                  className="flex flex-col gap-2 px-5 py-3.5 rounded-2xl shadow-md sm:flex-row sm:items-center sm:gap-4"
                   style={{ background: 'linear-gradient(135deg, #4f46e5, #9333ea)' }}
                 >
                   <div className="flex items-center gap-2.5 flex-shrink-0">
@@ -770,7 +771,7 @@ export default function DashboardPage() {
                     </div>
                     <span className="text-sm font-extrabold text-white tracking-wide">SMART INSIGHTS</span>
                   </div>
-                  <div className="w-px h-6 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.3)' }} />
+                  <div className="hidden w-px h-6 flex-shrink-0 sm:block" style={{ background: 'rgba(255,255,255,0.3)' }} />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white">
                       Real-time analysis of your spending patterns
@@ -779,7 +780,7 @@ export default function DashboardPage() {
                       Unusual spending · Budget forecast · Next-month estimate, worked out from your own transactions
                     </p>
                   </div>
-                  <div className="ml-auto flex-shrink-0">
+                  <div className="ml-auto hidden flex-shrink-0 lg:block">
                     <span
                       className="text-xs font-semibold text-white px-3 py-1 rounded-full"
                       style={{ background: 'rgba(255,255,255,0.2)' }}
@@ -789,8 +790,8 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* 2-col on lg, 4-col on xl — cards get enough room at all sizes */}
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+                {/* Four across only on wide screens: at laptop width the sidebar leaves them too cramped */}
+                <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-6">
                   <AnomalyInsightsCard transactions={allTransactions} />
                   <BudgetForecastCard transactions={allTransactions} budgets={allBudgets} />
                   <MonthEndForecastCard transactions={allTransactions} />
@@ -874,7 +875,7 @@ export default function DashboardPage() {
                 </Grid>
                 <SpendingByDayCard transactions={allTransactions} />
                 <Grid columns={2} gap="lg">
-                  <HealthScoreWidget transactions={allTransactions} budgets={allBudgets} />
+                  <HealthScoreWidget transactions={allTransactions} budgets={allBudgets} goals={goals} />
                   <DailySpendCard transactions={allTransactions} />
                 </Grid>
               </>

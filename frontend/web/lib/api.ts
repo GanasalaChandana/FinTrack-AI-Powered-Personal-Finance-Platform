@@ -595,6 +595,14 @@ export const authAPI = {
           snapshots: [],
         }));
       }
+      // The same debts with rates and minimums, for the Debt Payoff page
+      if (!localStorage.getItem("fintrack-debts")) {
+        localStorage.setItem("fintrack-debts", JSON.stringify([
+          { id: 1, name: "Visa credit card", balance: 1850, interestRate: 22.9, minimumPayment: 60, color: "#ef4444" },
+          { id: 2, name: "Car loan", balance: 6400, interestRate: 6.5, minimumPayment: 240, color: "#f97316" },
+          { id: 3, name: "Student loan", balance: 15200, interestRate: 4.9, minimumPayment: 175, color: "#f59e0b" },
+        ]));
+      }
     }
     return response;
   },

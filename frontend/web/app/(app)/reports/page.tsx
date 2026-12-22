@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { budgetForPeriod, rangeStart } from "@/lib/utils/reportPeriod";
+import { localISO } from "@/lib/dates";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
@@ -253,7 +255,7 @@ const EnhancedFinancialReports: React.FC = () => {
     () => {
       // From the earliest transaction to this month, 3 to 12 months
       const now = new Date();
-      const first = rawTransactions.reduce((m, t) => (t.date && t.date < m ? t.date : m), now.toISOString().slice(0, 10));
+      const first = rawTransactions.reduce((m, t) => (t.date && t.date < m ? t.date : m), localISO(now));
       const span = (now.getFullYear() - Number(first.slice(0, 4))) * 12 + now.getMonth() + 1 - Number(first.slice(5, 7)) + 1;
       return categoryTrends(rawTransactions, Math.min(12, Math.max(3, span)));
     },
@@ -509,17 +511,13 @@ const EnhancedFinancialReports: React.FC = () => {
         "last-year": "Last 12 Months", "custom": "Custom Range",
       };
       const period = periodMap[dateRange] ?? "Financial Report";
-      const txns = (reportsData.topExpenses ?? []).map((e) => ({
-        date: new Date().toISOString().split("T")[0],
-        merchant: e.vendor || "—",
-        category: e.category ?? "Other",
-        amount: Math.abs(e.amount ?? 0),
-        type: "expense",
-      }));
+      const from = rangeStart(dateRange), to = localISO();
+      const txns = rawTransactions.filter((t) => t.date >= from && t.date.slice(0, 10) <= to)
+        .map((t) => ({ ...t, type: String(t.type), category: t.category ?? "Other" }));
       // Only categories with a real budget go into the PDF's budget table
       const budgets = (reportsData.categoryBreakdown ?? []).filter((b: CategoryBreakdown) => (b.budget ?? 0) > 0).map((b: CategoryBreakdown) => ({
         category: b.name,
-        budget: b.budget ?? 0,
+        budget: budgetForPeriod(b),
         spent: b.amount ?? 0,
       }));
       exportMonthlyReport(txns, budgets, period);
@@ -574,7 +572,7 @@ const EnhancedFinancialReports: React.FC = () => {
       <div className="space-y-6">
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Net Income" value={fmt(summary.netIncome)}
+          <StatCard title="Total Income" value={fmt(summary.netIncome)}
             change={summary.incomeChange !== 0 ? fmtPct(summary.incomeChange) : undefined}
             trend={summary.incomeChange > 0 ? "up" : summary.incomeChange < 0 ? "down" : "neutral"}
             icon={DollarSign} bgAccent="bg-emerald-50" textAccent="text-emerald-600" />
@@ -631,7 +629,7 @@ const EnhancedFinancialReports: React.FC = () => {
                     <div className="flex items-center justify-between text-sm">
                       <button
                         onClick={() => { setSelectedCategory(cat.name); fetchCategoryDetail(cat.name); }}
-                        className="flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                        className="-my-1.5 flex items-center gap-2 py-1.5 text-left font-semibold text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
                         <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }} />
                         {cat.name}
                         <ChevronRight className="w-3.5 h-3.5 opacity-50" />
@@ -641,7 +639,7 @@ const EnhancedFinancialReports: React.FC = () => {
                         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                           cat.budget <= 0
                             ? "bg-slate-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                            : cat.amount > cat.budget
+                            : cat.amount > budgetForPeriod(cat)
                             ? "bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400"
                             : "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
                         }`}>{cat.percentage}%</span>
@@ -651,14 +649,14 @@ const EnhancedFinancialReports: React.FC = () => {
                       <div className="h-full rounded-full transition-all duration-500"
                         style={{
                           // No budget: the bar shows the category's share of spending instead
-                          width: `${cat.budget > 0 ? Math.min((cat.amount / cat.budget) * 100, 100) : Math.min(cat.percentage, 100)}%`,
-                          backgroundColor: cat.budget > 0 && cat.amount > cat.budget ? "#ef4444" : cat.color,
+                          width: `${cat.budget > 0 ? Math.min((cat.amount / budgetForPeriod(cat)) * 100, 100) : Math.min(cat.percentage, 100)}%`,
+                          backgroundColor: cat.budget > 0 && cat.amount > budgetForPeriod(cat) ? "#ef4444" : cat.color,
                         }} />
                     </div>
                     <div className="flex justify-between text-[10px] text-gray-400">
-                      <span>{cat.budget > 0 ? `Budget: ${fmt(cat.budget)}` : "No budget set"}</span>
-                      {cat.budget > 0 && cat.amount > cat.budget && (
-                        <span className="text-red-500 font-semibold">Over by {fmt(cat.amount - cat.budget)}</span>
+                      <span>{cat.budget > 0 ? `Budget: ${fmt(budgetForPeriod(cat))}${budgetForPeriod(cat) > cat.budget ? ` (${fmt(cat.budget)}/month)` : ""}` : "No budget set"}</span>
+                      {cat.budget > 0 && cat.amount > budgetForPeriod(cat) && (
+                        <span className="text-red-500 font-semibold">Over by {fmt(cat.amount - budgetForPeriod(cat))}</span>
                       )}
                     </div>
                   </div>
@@ -1513,7 +1511,7 @@ const EnhancedFinancialReports: React.FC = () => {
               <h2 className="text-lg font-bold text-white">{selectedCategory}</h2>
               <p className="text-indigo-200 text-xs mt-0.5">Detailed breakdown</p>
             </div>
-            <button onClick={() => { setSelectedCategory(null); setCategoryDetail(null); }}
+            <button aria-label="Close" onClick={() => { setSelectedCategory(null); setCategoryDetail(null); }}
               className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition">
               <X className="w-4 h-4 text-white" />
             </button>

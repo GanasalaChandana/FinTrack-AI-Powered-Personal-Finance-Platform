@@ -5,7 +5,7 @@ import {
   AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { CreditCard, Plus, Trash2, TrendingDown, DollarSign, Calendar, Zap } from "lucide-react";
-import { userCurrency, currencySymbol } from "@/lib/userPrefs";
+import { currencySymbol, formatMoney } from "@/lib/userPrefs";
 import { setSynced } from "@/lib/userData";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -32,7 +32,7 @@ function saveDebts(debts: Debt[]) {
 }
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(Math.abs(v));
+  formatMoney(Math.abs(v));
 
 // ─── Payoff calculator ─────────────────────────────────────────────────────────
 
@@ -316,7 +316,7 @@ export default function DebtPayoffPage() {
                         <span className="w-3 h-3 rounded-full shrink-0" style={{ background: d.color }} />
                         <span className="text-sm font-bold text-gray-900 dark:text-white">{d.name}</span>
                       </div>
-                      <button onClick={() => handleDelete(d.id)} className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition">
+                      <button aria-label={`Delete ${d.name}`} onClick={() => handleDelete(d.id)} className="p-2.5 -m-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>

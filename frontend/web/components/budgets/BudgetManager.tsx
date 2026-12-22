@@ -66,7 +66,7 @@ const fmt = (v: number) => currencyFormatter.format(v);
 function getDaysLeftInMonth(): number {
   const now = new Date();
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  return lastDay - now.getDate();
+  return lastDay - now.getDate() + 1; // counts today, like the dashboard and Reports
 }
 
 function getDaysInMonth(): number {
@@ -83,7 +83,7 @@ function getCardTip(
 ): { text: string; color: string; emoji: string } {
   const { spent, budget: limit } = budget;
   const pct = limit === 0 ? 0 : (spent / limit) * 100;
-  const daysPassed = daysInMonth - daysLeft;
+  const daysPassed = daysInMonth - daysLeft + 1;
   const expectedPct = (daysPassed / daysInMonth) * 100;
   const remaining = limit - spent;
   const dailyBudget = daysLeft > 0 ? remaining / daysLeft : 0;
@@ -113,7 +113,7 @@ function getCardTip(
 
 function computeHealthScore(budgets: Budget[], daysLeft: number, daysInMonth: number): number {
   if (budgets.length === 0) return 100;
-  const daysPassed = daysInMonth - daysLeft;
+  const daysPassed = daysInMonth - daysLeft + 1;
   const expectedFraction = daysInMonth > 0 ? daysPassed / daysInMonth : 0;
 
   let total = 0;
@@ -189,7 +189,7 @@ function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id
         >
           <span>{t.type === "success" ? "✓" : "✕"}</span>
           <span>{t.message}</span>
-          <button onClick={() => onDismiss(t.id)} className="ml-1 opacity-70 hover:opacity-100">
+          <button aria-label="Dismiss" onClick={() => onDismiss(t.id)} className="ml-1 opacity-70 hover:opacity-100">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -303,7 +303,11 @@ export function BudgetManager({ budgets, onAddBudget, onUpdateBudget, onDeleteBu
 
   const validate = (f: FormState): Partial<Record<keyof FormState, string>> => {
     const e: Partial<Record<keyof FormState, string>> = {};
-    if (!f.category.trim()) e.category = "Please select or enter a category";
+    const name = f.category.trim().toLowerCase();
+    if (!name) e.category = "Please select or enter a category";
+    // Two budgets for one category would count its limit twice
+    else if (budgets.some((b) => b.mine !== false && b.category.trim().toLowerCase() === name && !(mode === "edit" && b.id === editingId)))
+      e.category = `You already have a budget for ${f.category.trim()}. Edit that one instead.`;
     if (!f.budget.trim() || isNaN(Number(f.budget)) || Number(f.budget) <= 0) e.budget = "Enter a valid positive amount";
     return e;
   };
@@ -442,7 +446,7 @@ export function BudgetManager({ budgets, onAddBudget, onUpdateBudget, onDeleteBu
               <div className="flex flex-col sm:flex-row sm:items-center gap-6">
                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-5">
                   <SummaryCard label="Total Budget" value={fmt(totals.totalBudget)}
-                    sub={`${budgets.length} categories`} Icon={Wallet}
+                    sub={`${budgets.length} categor${budgets.length === 1 ? "y" : "ies"}`} Icon={Wallet}
                     bgAccent="bg-indigo-50" textAccent="text-indigo-600" />
                   <SummaryCard label="Total Spent" value={fmt(totals.totalSpent)}
                     sub={`${Math.round(overallPct)}% of budget used`} Icon={TrendingUp}
@@ -658,7 +662,7 @@ function BudgetModal({ mode, form, errors, isSaving, onChange, onClose, onSubmit
               {mode === "add" ? "Set a new spending limit" : "Update your spending limit"}
             </p>
           </div>
-          <button onClick={onClose} disabled={isSaving}
+          <button aria-label="Close" onClick={onClose} disabled={isSaving}
             className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition disabled:opacity-50">
             <X className="w-4 h-4 text-white" />
           </button>
@@ -708,10 +712,10 @@ function BudgetModal({ mode, form, errors, isSaving, onChange, onClose, onSubmit
               <div className="flex items-center gap-2">
                 <input type="color" value={form.color}
                   onChange={(e) => onChange({ ...form, color: e.target.value })}
-                  className="w-11 h-11 rounded-xl border-2 border-gray-100 dark:border-gray-600 cursor-pointer p-0.5 bg-white dark:bg-gray-700" />
+                  className="w-11 h-11 flex-shrink-0 rounded-xl border-2 border-gray-100 dark:border-gray-600 cursor-pointer p-0.5 bg-white dark:bg-gray-700" />
                 <input type="text" value={form.color}
                   onChange={(e) => onChange({ ...form, color: e.target.value })}
-                  className="flex-1 rounded-xl border-2 border-gray-100 dark:border-gray-600 px-3 py-2.5 text-xs font-mono focus:border-indigo-500 outline-none bg-slate-50 dark:bg-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-600 transition" />
+                  className="flex-1 min-w-0 rounded-xl border-2 border-gray-100 dark:border-gray-600 px-3 py-2.5 text-xs font-mono focus:border-indigo-500 outline-none bg-slate-50 dark:bg-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-600 transition" />
               </div>
             </div>
           </div>

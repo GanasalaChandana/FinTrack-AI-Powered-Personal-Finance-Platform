@@ -1,3 +1,4 @@
+import { parseDay } from "@/lib/dates";
 import { currencySymbol } from "@/lib/userPrefs";
 // lib/utils/aiInsights.ts
 
@@ -283,7 +284,7 @@ function analyzeTrends(
 
 function findRecurringTransactions(transactions: Transaction[]): Transaction[] {
   const recurring: Transaction[] = [];
-  const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const sorted = [...transactions].sort((a, b) => parseDay(a.date).getTime() - parseDay(b.date).getTime());
 
   // Look for transactions with similar amounts and descriptions
   for (let i = 0; i < sorted.length - 1; i++) {
@@ -301,7 +302,7 @@ function findRecurringTransactions(transactions: Transaction[]): Transaction[] {
       
       // Check day difference
       const daysDiff = Math.abs(
-        (new Date(t2.date).getTime() - new Date(t1.date).getTime()) / (1000 * 60 * 60 * 24)
+        (parseDay(t2.date).getTime() - parseDay(t1.date).getTime()) / (1000 * 60 * 60 * 24)
       );
       
       if (amountDiff < 0.05 && similarity > 0.7 && (daysDiff >= 28 && daysDiff <= 32)) {
@@ -323,7 +324,7 @@ function analyzeWeekendSpending(transactions: Transaction[]): {
   let weekdayTotal = 0;
 
   transactions.forEach(t => {
-    const day = new Date(t.date).getDay();
+    const day = parseDay(t.date).getDay();
     if (day === 0 || day === 6) {
       weekendTotal += t.amount;
     } else {
@@ -368,7 +369,7 @@ function findBestSpendingDay(transactions: Transaction[]): { day: string; averag
   const byDay: Record<number, number[]> = {};
 
   transactions.forEach(t => {
-    const day = new Date(t.date).getDay();
+    const day = parseDay(t.date).getDay();
     if (!byDay[day]) byDay[day] = [];
     byDay[day].push(t.amount);
   });

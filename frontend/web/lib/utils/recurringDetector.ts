@@ -1,3 +1,4 @@
+import { addMonths, localISO, parseDay } from "@/lib/dates";
 // lib/utils/recurringDetector.ts
 
 // ── Known subscription keywords ───────────────────────────────────────────────
@@ -152,7 +153,7 @@ function calculateNextDate(
   lastDate: string,
   frequency: RecurringPattern['frequency']
 ): string {
-  const date = new Date(lastDate);
+  const date = parseDay(lastDate);
   
   switch (frequency) {
     case 'weekly':
@@ -162,17 +163,14 @@ function calculateNextDate(
       date.setDate(date.getDate() + 14);
       break;
     case 'monthly':
-      date.setMonth(date.getMonth() + 1);
-      break;
+      return localISO(addMonths(date, 1));
     case 'quarterly':
-      date.setMonth(date.getMonth() + 3);
-      break;
+      return localISO(addMonths(date, 3));
     case 'yearly':
-      date.setFullYear(date.getFullYear() + 1);
-      break;
+      return localISO(addMonths(date, 12));
   }
   
-  return date.toISOString();
+  return localISO(date);
 }
 
 // Main detection function
@@ -185,7 +183,7 @@ export function detectRecurringTransactions(
   
   // Sort by date
   const sorted = [...transactions].sort((a, b) => 
-    new Date(a.date).getTime() - new Date(b.date).getTime()
+    parseDay(a.date).getTime() - parseDay(b.date).getTime()
   );
   
   // Group similar transactions
@@ -196,7 +194,7 @@ export function detectRecurringTransactions(
     if (group.length < minOccurrences) continue;
     
     // Sort group by date
-    group.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    group.sort((a, b) => parseDay(a.date).getTime() - parseDay(b.date).getTime());
     
     // Calculate intervals
     const intervals: number[] = [];
@@ -221,12 +219,12 @@ export function detectRecurringTransactions(
     const lastTxn = group[group.length - 1];
     
     // Determine day of week/month
-    const lastDate = new Date(lastTxn.date);
+    const lastDate = parseDay(lastTxn.date);
     const dayOfWeek = frequency === 'weekly' ? lastDate.getDay() : undefined;
     const dayOfMonth = frequency === 'monthly' ? lastDate.getDate() : undefined;
     
     // Subscription detection
-    const subscription = checkIsSubscription(lastTxn.description);
+    const subscription = checkIsSubscription(lastTxn.description) && !isEssential(lastTxn.category, lastTxn.description);
 
     // Potential savings = full annual cost if cancelled (only for expenses)
     const annualCost = lastTxn.type === 'EXPENSE'

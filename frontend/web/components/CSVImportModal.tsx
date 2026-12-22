@@ -292,7 +292,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{description}</p>
             </div>
           </div>
-          <button onClick={onClose} disabled={importing}
+          <button aria-label="Close" onClick={onClose} disabled={importing}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0">
             <X className="w-5 h-5" />
           </button>

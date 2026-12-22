@@ -153,7 +153,7 @@ export function ReceiptScanner({ onReceiptParsed, onSaveTransaction }: ReceiptSc
             <p className="text-sm font-bold text-red-700 dark:text-red-400">Error</p>
             <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">{error}</p>
           </div>
-          <button onClick={() => setError(null)} className="ml-auto text-red-300 hover:text-red-500">
+          <button aria-label="Dismiss" onClick={() => setError(null)} className="ml-auto text-red-300 hover:text-red-500">
             <X className="w-4 h-4" />
           </button>
         </div>

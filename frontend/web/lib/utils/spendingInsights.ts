@@ -1,6 +1,7 @@
 // lib/utils/spendingInsights.ts
 // Natural-language AI spending insights — pure JS, no API calls
 
+import { localISO, parseDay } from "@/lib/dates";
 import { Transaction } from "@/lib/api";
 import { userCurrency, dateLocale } from "@/lib/userPrefs";
 
@@ -65,7 +66,7 @@ function totalAmount(txs: Transaction[]) {
 function inRange(txs: Transaction[], from: Date, to?: Date) {
   const end = to ?? new Date();
   return txs.filter((t) => {
-    const d = new Date(t.date);
+    const d = parseDay(t.date);
     return d >= from && d <= end;
   });
 }
@@ -167,7 +168,7 @@ function biggestExpenseInsight(txs: Transaction[]): SpendingInsight | null {
     id: "biggest-expense",
     emoji: "💸",
     title: "Biggest Expense This Month",
-    description: `Your largest single purchase was ${desc} for ${fmt(Math.abs(biggest.amount))} on ${new Date(biggest.date).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" })}.`,
+    description: `Your largest single purchase was ${desc} for ${fmt(Math.abs(biggest.amount))} on ${parseDay(biggest.date).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" })}.`,
     sentiment: Math.abs(biggest.amount) > 500 ? "warning" : "neutral",
     category: "biggest_expense",
     value: fmt(Math.abs(biggest.amount)),
@@ -183,7 +184,7 @@ function weekendPatternInsight(txs: Transaction[]): SpendingInsight | null {
   let weekendCount = 0, weekdayCount = 0;
 
   for (const t of exp) {
-    const day = new Date(t.date).getDay();
+    const day = parseDay(t.date).getDay();
     if (day === 0 || day === 6) {
       weekendTotal += Math.abs(t.amount);
       weekendCount++;
@@ -283,7 +284,7 @@ function noSpendStreakInsight(txs: Transaction[]): SpendingInsight | null {
   if (exp.length === 0) return null;
 
   const sorted = exp
-    .map((t) => new Date(t.date).toISOString().split("T")[0])
+    .map((t) => t.date.slice(0, 10))
     .sort()
     .reverse();
 
@@ -295,7 +296,7 @@ function noSpendStreakInsight(txs: Transaction[]): SpendingInsight | null {
   for (let i = 0; i < 30; i++) {
     const check = new Date(today);
     check.setDate(check.getDate() - i);
-    const dateStr = check.toISOString().split("T")[0];
+    const dateStr = localISO(check);
     if (sorted.includes(dateStr)) break;
     streak++;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { parseDay, parseServerTime } from "@/lib/dates";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Bell, BellOff, TrendingUp, AlertTriangle, CheckCircle2, Zap, ShoppingBag, CreditCard, Target, Sparkles, RefreshCw, Settings, ChevronRight, Trash2, Check, X, Loader2, DollarSign, Clock, type LucideIcon } from "lucide-react";
@@ -174,6 +175,18 @@ const timeAgo = (d: Date): string => {
   return `${days}d ago`;
 };
 
+/** Where an alert's button goes. */
+function alertLink(a: SmartAlert): string {
+  const search = a.merchant ? `/transactions?search=${encodeURIComponent(a.merchant)}` : "/transactions";
+  switch (a.type) {
+    case "category_limit":      return a.category ? `/transactions?category=${encodeURIComponent(a.category)}` : "/transactions";
+    case "income_received":     return "/transactions?type=income";
+    case "savings_opportunity": return "/goals-budgets?tab=goals";
+    case "budget_exceeded":     return "/goals-budgets?tab=budgets";
+    default:                    return search;
+  }
+}
+
 // ── Alert Generator — pure function, no backend needed ────────────────────────
 
 function generateAlertsFromTransactions(transactions: Transaction[], largeThreshold = 500): SmartAlert[] {
@@ -214,7 +227,7 @@ function generateAlertsFromTransactions(transactions: Transaction[], largeThresh
         category: t.category,
         merchant,
         read: false,
-        createdAt: new Date(t.date || now),
+        createdAt: t.date ? parseDay(t.date) : now,
         icon: CreditCard,
         actionLabel: "View Transaction",
       });
@@ -269,7 +282,8 @@ function generateAlertsFromTransactions(transactions: Transaction[], largeThresh
         id: nextId(),
         type: "recurring_detected",
         severity: "low",
-        title: "Recurring Pattern Detected",
+        // Named, so two of these stay two alerts when matched by title
+        title: `Recurring Pattern: ${merchant}`,
         message: `You've made ${v.count} transactions at ${merchant} totalling ${fmt(v.total)}. This may be a subscription or habit.`,
         amount: v.total,
         category: v.last.category,
@@ -284,7 +298,7 @@ function generateAlertsFromTransactions(transactions: Transaction[], largeThresh
   // ── 4. Income received ────────────────────────────────────────────────────
   const totalIncome = income.reduce((s, t) => s + t.amount, 0);
   if (income.length > 0) {
-    const biggest = income.sort((a, b) => b.amount - a.amount)[0];
+    const biggest = [...income].sort((a, b) => b.amount - a.amount)[0];
     alerts.push({
       id: nextId(),
       type: "income_received",
@@ -295,7 +309,7 @@ function generateAlertsFromTransactions(transactions: Transaction[], largeThresh
       category: biggest.category,
       merchant: biggest.merchant || biggest.description,
       read: false,
-      createdAt: new Date(biggest.date || now),
+      createdAt: biggest.date ? parseDay(biggest.date) : now,
       icon: DollarSign,
       actionLabel: "View Income",
     });
@@ -365,7 +379,7 @@ function generateAlertsFromTransactions(transactions: Transaction[], largeThresh
       category: spike.category,
       merchant: spike.merchant || spike.description,
       read: false,
-      createdAt: new Date(spike.date || now),
+      createdAt: spike.date ? parseDay(spike.date) : now,
       icon: TrendingUp,
       actionLabel: "Review Transaction",
     });
@@ -514,7 +528,7 @@ export default function AlertsPage() {
           message:   withCurrency(ba.message),
           category:  ba.category ?? undefined,
           read:      ba.read || ba.status === "READ",
-          createdAt: new Date(ba.createdAt ?? Date.now()),
+          createdAt: ba.createdAt ? parseServerTime(ba.createdAt) : new Date(),
           icon:      match?.icon ?? Bell,
           actionLabel: match?.actionLabel,
           amount:    match?.amount,
@@ -692,7 +706,7 @@ export default function AlertsPage() {
                   <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">Alert Rules</h3>
                   <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Toggle which patterns generate alerts</p>
                 </div>
-                <button onClick={() => setShowRules(false)}
+                <button aria-label="Close" onClick={() => setShowRules(false)}
                   className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition">
                   <X className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                 </button>
@@ -700,7 +714,7 @@ export default function AlertsPage() {
               <div className="space-y-3">
                 {rules.map(rule => (
                   <div key={rule.id}
-                    className="flex items-center justify-between p-3.5 bg-slate-50 dark:bg-gray-700/50 rounded-2xl">
+                    className="flex items-center justify-between gap-3 p-3.5 bg-slate-50 dark:bg-gray-700/50 rounded-2xl">
                     <div>
                       <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{rule.name}</p>
                       <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{rule.description}
@@ -713,7 +727,7 @@ export default function AlertsPage() {
                         ) : null}
                       </p>
                     </div>
-                    <button onClick={() => toggleRule(rule.id)}
+                    <button aria-label={rule.name} onClick={() => toggleRule(rule.id)}
                       className={`relative inline-flex w-11 h-6 rounded-full transition-colors flex-shrink-0 ${
                         rule.enabled ? "bg-indigo-600" : "bg-gray-200 dark:bg-gray-600"
                       }`}>
@@ -838,7 +852,7 @@ export default function AlertsPage() {
                           </div>
 
                           {/* Actions */}
-                          <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1 flex-shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                             {!alert.read && (
                               <button onClick={() => markRead(alert.id)}
                                 title="Mark as read"
@@ -858,9 +872,9 @@ export default function AlertsPage() {
                           {alert.message}
                         </p>
 
-                        <div className="flex items-center justify-between mt-3">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mt-3">
                           <div className="flex items-center gap-3 flex-wrap">
-                            {alert.amount && (
+                            {!!alert.amount && (
                               <span className={`text-xs font-bold ${cfg.text}`}>
                                 {fmt(alert.amount)}
                               </span>
@@ -878,8 +892,8 @@ export default function AlertsPage() {
 
                           {alert.actionLabel && (
                             <button
-                              onClick={() => markRead(alert.id)}
-                              className={`inline-flex items-center gap-1 text-xs font-bold transition ${cfg.text} hover:opacity-80`}>
+                              onClick={() => { markRead(alert.id); router.push(alertLink(alert)); }}
+                              className={`-my-2 inline-flex flex-shrink-0 items-center gap-1 py-2 text-xs font-bold transition ${cfg.text} hover:opacity-80`}>
                               {alert.actionLabel}
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>

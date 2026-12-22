@@ -1,6 +1,7 @@
 ﻿// frontend/web/app/(app)/transactions/page.tsx
 "use client";
 
+import { localISO, parseDay } from "@/lib/dates";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Download, Plus, Edit2, Trash2, DollarSign, TrendingUp, TrendingDown, Sparkles, X as Close, Check, Filter, Copy, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
@@ -213,7 +214,8 @@ export default function TransactionManager() {
   const [nlFilter, setNlFilter] = React.useState<NLFilter | null>(null);
   // Initialize filters from URL params (supports ?category=Food&type=expense&search=starbucks)
   const [activeFilters, setActiveFilters] = React.useState<TxFilters>(() => {
-    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    // From the router: coming from another page, window.location still has that page's address here
+    const params = searchParams;
     return {
       sort: "date-desc",
       ...(params?.get("search") ? { search: params.get("search")! } : {}),
@@ -409,7 +411,7 @@ export default function TransactionManager() {
 
   // One path for all exports (toolbar + bulk selection)
   const exportTransactions = async (list: Transaction[], format: "csv" | "excel" | "pdf", label: string) => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = localISO();
     const rows = toExportRows(list);
     if (format === "csv") exportCsv(rows, `transactions${label}-${today}.csv`);
     else if (format === "excel") await exportXlsx(rows, `transactions${label}-${today}.xlsx`);
@@ -441,7 +443,6 @@ export default function TransactionManager() {
 
   const handleBulkDelete = async () => {
     if (selectedTransactions.length === 0) return;
-    if (!confirm(`Delete ${selectedTransactions.length} transaction(s)?`)) return;
     try {
       await Promise.all(selectedTransactions.map((id) => transactionsAPI.delete(id)));
       setTransactions((prev) => prev.filter((t) => !selectedTransactions.includes(t.id!)));
@@ -586,7 +587,7 @@ export default function TransactionManager() {
       type: transaction.type,
       category: mapCategoryToBackend(transaction.category, transaction.type, transaction.categoryName),
       amount: Math.abs(transaction.amount),
-      date: new Date().toISOString().split("T")[0],
+      date: localISO(),
       merchant: transaction.merchant || "",
       description: transaction.description,
       paymentMethod: transaction.paymentMethod || "",
@@ -621,8 +622,8 @@ export default function TransactionManager() {
     fromDate.setDate(today.getDate() - days);
     setActiveFilters((prev) => ({
       ...prev,
-      dateFrom: days === 0 ? today.toISOString().slice(0, 10) : fromDate.toISOString().slice(0, 10),
-      dateTo: today.toISOString().slice(0, 10),
+      dateFrom: days === 0 ? localISO(today) : localISO(fromDate),
+      dateTo: localISO(today),
     }));
   };
 
@@ -683,8 +684,8 @@ export default function TransactionManager() {
     const sort = activeFilters.sort || "date-desc";
     filtered = filtered.sort((a, b) => {
       switch (sort) {
-        case "date-desc":   return +new Date(b.date) - +new Date(a.date);
-        case "date-asc":    return +new Date(a.date) - +new Date(b.date);
+        case "date-desc":   return +parseDay(b.date) - +parseDay(a.date);
+        case "date-asc":    return +parseDay(a.date) - +parseDay(b.date);
         case "amount-desc": return Math.abs(b.amount) - Math.abs(a.amount);
         case "amount-asc":  return Math.abs(a.amount) - Math.abs(b.amount);
         default: return 0;
@@ -761,7 +762,7 @@ export default function TransactionManager() {
                 icon={<Filter className="w-4 h-4" />}
                 onClick={() => setShowFilters(!showFilters)}
               >
-                <span className="hidden sm:inline">Filters</span>
+                <span className="sr-only sm:not-sr-only">Filters</span>
                 {activeFilterCount > 0 && ` (${activeFilterCount})`}
               </Button>
               <Button variant="primary" size="sm" icon={<Download className="w-4 h-4" />} onClick={handleExportCSV}>
@@ -774,8 +775,8 @@ export default function TransactionManager() {
                 PDF
               </Button>
               <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowAdd(true)}>
-                <span className="hidden sm:inline">Add Transaction</span>
-                <span className="sm:hidden">Add</span>
+                <span className="sr-only sm:not-sr-only">Add Transaction</span>
+                <span aria-hidden="true" className="sm:hidden">Add</span>
               </Button>
             </div>
           }
@@ -814,7 +815,7 @@ export default function TransactionManager() {
               </div>
             </div>
             <div className={`text-2xl font-bold ${totals.net >= 0 ? "text-blue-600" : "text-gray-600"}`}>
-              {formatCurrency(totals.net)}
+              {totals.net < 0 ? "-" : ""}{formatCurrency(totals.net)}
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">From filtered results</p>
           </div>
@@ -842,6 +843,7 @@ export default function TransactionManager() {
                       status: transaction.status ?? "completed",
                       notes: transaction.notes || null,
                       tags: (transaction.tags || []).join(",") || null,
+                      paymentMethod: transaction.paymentMethod || null,
                     }),
                   ),
                 );
@@ -1039,6 +1041,7 @@ export default function TransactionManager() {
                   <th className="px-3 sm:px-4 py-4 text-left">
                     <input
                       type="checkbox"
+                      aria-label="Select all on this page"
                       checked={paginatedTransactions.length > 0 && paginatedTransactions.every((t) => selectedTransactions.includes(t.id!))}
                       onChange={(e) => onToggleSelectAll(e.target.checked)}
                       className="w-4 h-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-blue-500"
@@ -1067,6 +1070,7 @@ export default function TransactionManager() {
                       <td className="px-3 sm:px-4 py-4">
                         <input
                           type="checkbox"
+                          aria-label={`Select ${t.merchant || "transaction"}`}
                           checked={selectedTransactions.includes(t.id!)}
                           onChange={() => onToggleSelect(t.id!)}
                           className="w-4 h-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-blue-500"
@@ -1239,7 +1243,7 @@ export default function TransactionManager() {
             </Alert>
           ) : (
             /* ✅ Pagination footer */
-            <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50">
+            <div className="flex flex-col items-center gap-3 px-3 py-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 sm:flex-row sm:justify-between sm:px-6">
               <p className="text-sm text-gray-600 dark:text-gray-300">
                 Showing{" "}
                 <span className="font-semibold text-gray-900 dark:text-gray-100">
@@ -1254,7 +1258,7 @@ export default function TransactionManager() {
                   className="flex items-center gap-1 px-3 py-1.5 border-2 border-gray-200 dark:border-gray-700 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-700 transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                  Previous
+                  <span className="sr-only sm:not-sr-only">Previous</span>
                 </button>
                 <div className="flex items-center gap-1">
                   {Array.from({ length: totalPages }, (_, i) => i + 1)
@@ -1287,7 +1291,7 @@ export default function TransactionManager() {
                   disabled={currentPage === totalPages}
                   className="flex items-center gap-1 px-3 py-1.5 border-2 border-gray-200 dark:border-gray-700 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-700 transition-colors"
                 >
-                  Next
+                  <span className="sr-only sm:not-sr-only">Next</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>

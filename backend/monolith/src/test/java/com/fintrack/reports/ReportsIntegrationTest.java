@@ -95,6 +95,23 @@ class ReportsIntegrationTest {
     }
 
     @Test
+    @DisplayName("several months of spending are compared with several months of budget, not one")
+    void periodBudget_scalesWithMonths() throws Exception {
+        String dave = UUID.randomUUID().toString();
+        LocalDate today = LocalDate.now();
+        for (int days : new int[]{1, 31, 61, 90}) tx(dave, "Shop", "Shopping", "EXPENSE", 100, today.minusDays(days));
+        budgets.save(Budget.builder().userId(dave).category("Shopping").budget(150.0).spent(0.0)
+                .month(YearMonth.now().toString()).isActive(true).build());
+
+        // $400 over 3 months, with $150 a month budgeted: under, though over a single month's budget
+        mockMvc.perform(get("/api/reports/financial").param("range", "last-3-months").header("Authorization", token(dave)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoryBreakdown[0].budget").value(150.0))
+                .andExpect(jsonPath("$.categoryBreakdown[0].periodBudget").value(450.0))
+                .andExpect(jsonPath("$.insights", not(hasItem(containsString("over budget")))));
+    }
+
+    @Test
     @DisplayName("a user can't read someone else's transactions by putting their id in the URL")
     void transactionReports_otherUser_forbidden() throws Exception {
         String from = LocalDate.now().minusDays(1).toString(), to = LocalDate.now().plusDays(1).toString();

@@ -163,6 +163,9 @@ public class ReportsService {
         List<Map<String, Object>> breakdown = new ArrayList<>();
         BigDecimal totalExpenses = calculateTotal(expenses);
 
+        // Budgets are monthly, so a longer period is compared with that many months of budget
+        BigDecimal months = BigDecimal.valueOf(monthsCovered(userId, startDate, endDate));
+
         String[] colors = { "#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#ef4444", "#6b7280" };
         int colorIndex = 0;
 
@@ -174,6 +177,7 @@ public class ReportsService {
             categoryData.put("name", entry.getKey());
             categoryData.put("amount", categoryTotal);
             categoryData.put("budget", budget);
+            categoryData.put("periodBudget", budget.multiply(months));
             categoryData.put("percentage", calculatePercentage(categoryTotal, totalExpenses));
             categoryData.put("color", colors[colorIndex++ % colors.length]);
 
@@ -300,7 +304,7 @@ public class ReportsService {
         List<Map<String, Object>> categories = getCategoryBreakdown(userId, startDate, endDate);
         for (Map<String, Object> category : categories) {
             BigDecimal amount = (BigDecimal) category.get("amount");
-            BigDecimal budget = (BigDecimal) category.get("budget");
+            BigDecimal budget = (BigDecimal) category.get("periodBudget");
 
             // No budget set for this category → nothing to compare against
             if (budget.signum() > 0 && amount.compareTo(budget) > 0 && insights.size() < 4) {
@@ -354,6 +358,13 @@ public class ReportsService {
                 .findFirst()
                 .map(b -> b.getBudget() != null ? BigDecimal.valueOf(b.getBudget()) : BigDecimal.ZERO)
                 .orElse(BigDecimal.ZERO);
+    }
+
+    /** Whole months of the user's history inside the period (at least 1), so a new user isn't given a year of budget. */
+    private long monthsCovered(String userId, LocalDate startDate, LocalDate endDate) {
+        LocalDate earliest = transactionRepository.findEarliestDate(userId);
+        LocalDate from = earliest != null && earliest.isAfter(startDate) ? earliest : startDate;
+        return Math.max(1, Math.round(java.time.temporal.ChronoUnit.DAYS.between(from, endDate) / 30.44));
     }
 
     private BigDecimal monthlyBudgetTotal(String userId, java.time.YearMonth month) {

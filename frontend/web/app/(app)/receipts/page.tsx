@@ -1,5 +1,6 @@
 "use client";
 
+import { localISO, parseDay } from "@/lib/dates";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -58,7 +59,7 @@ export default function ReceiptsPage() {
         : "EXPENSE";
 
       await transactionsAPI.create({
-        date:        transaction.date || new Date().toISOString().split("T")[0],
+        date:        transaction.date || localISO(),
         merchant:    transaction.merchant || "Unknown",
         description: transaction.description || `Receipt from ${transaction.merchant || "Unknown"}`,
         amount,
@@ -71,7 +72,7 @@ export default function ReceiptsPage() {
         merchant: transaction.merchant || "Unknown merchant",
         amount,
         category: transaction.category || "Other",
-        date:     transaction.date     || new Date().toISOString().split("T")[0],
+        date:     transaction.date     || localISO(),
       });
     } catch (err) {
       setSaveError(errorMessage(err) ?? "Failed to save transaction. Please try again.");
@@ -132,7 +133,7 @@ export default function ReceiptsPage() {
                   { label: "Merchant",  value: savedTx.merchant },
                   { label: "Amount",    value: fmt(savedTx.amount) },
                   { label: "Category",  value: savedTx.category },
-                  { label: "Date",      value: new Date(savedTx.date).toLocaleDateString(dateLocale(), { year: "numeric", month: "long", day: "numeric" }) },
+                  { label: "Date",      value: parseDay(savedTx.date).toLocaleDateString(dateLocale(), { year: "numeric", month: "long", day: "numeric" }) },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
                     <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">{row.label}</span>
@@ -173,7 +174,7 @@ export default function ReceiptsPage() {
                   <p className="text-sm font-bold text-red-700">Failed to save</p>
                   <p className="text-xs text-red-600 mt-0.5">{saveError}</p>
                 </div>
-                <button onClick={() => setSaveError(null)} className="text-red-300 hover:text-red-500">
+                <button aria-label="Dismiss" onClick={() => setSaveError(null)} className="text-red-300 hover:text-red-500">
                   <X className="w-4 h-4" />
                 </button>
               </div>

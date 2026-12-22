@@ -1,5 +1,6 @@
 "use client";
 
+import { parseDay } from "@/lib/dates";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -9,7 +10,7 @@ import {
   X, ChevronRight, Loader2, Store,
 } from "lucide-react";
 import { transactionsAPI } from "@/lib/api";
-import { userCurrency, dateLocale } from "@/lib/userPrefs";
+import { dateLocale, formatMoney } from "@/lib/userPrefs";
 
 interface NavItem {
   label: string;
@@ -63,11 +64,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const formatAmount = (amount: number, type: string) => {
-  const formatted = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: userCurrency(),
-    minimumFractionDigits: 0,
-  }).format(Math.abs(amount));
+  const formatted = formatMoney(Math.abs(amount));
   return type === "income" ? `+${formatted}` : `-${formatted}`;
 };
 
@@ -221,7 +218,7 @@ export function CommandPalette({ isOpen, onClose, onLogout, onCycleTheme, curren
           />
           {loadingTxns && <Loader2 className="w-4 h-4 text-gray-400 animate-spin shrink-0" />}
           {query && (
-            <button onClick={() => setQuery("")} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <button aria-label="Clear search" onClick={() => setQuery("")} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
               <X className="w-4 h-4" />
             </button>
           )}
@@ -338,7 +335,7 @@ export function CommandPalette({ isOpen, onClose, onLogout, onCycleTheme, curren
                         {txn.merchant || txn.description || "Transaction"}
                       </p>
                       <p className="text-xs text-gray-400 dark:text-gray-500">
-                        {txn.category} · {new Date(txn.date).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" })}
+                        {txn.category} · {parseDay(txn.date).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" })}
                       </p>
                     </div>
                     <span className={`text-sm font-bold shrink-0 ${isIncome ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>

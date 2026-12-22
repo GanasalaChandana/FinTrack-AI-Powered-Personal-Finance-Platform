@@ -186,7 +186,7 @@ export default function LandingPage() {
             <button className="btn-primary" style={{padding:"9px 18px",fontSize:14}} onClick={()=>router.push("/login?mode=signup")}>Get started free</button>
           </div>
 
-          <button className="mobile-menu-btn" style={{background:"none",border:"none",color:"#94a3b8",cursor:"pointer"}} onClick={()=>setMenuOpen(!menuOpen)}>
+          <button aria-label="Menu" className="mobile-menu-btn" style={{background:"none",border:"none",color:"#94a3b8",cursor:"pointer"}} onClick={()=>setMenuOpen(!menuOpen)}>
             <Menu size={24}/>
           </button>
         </div>

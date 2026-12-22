@@ -1,5 +1,6 @@
 "use client";
 
+import { localISO } from "@/lib/dates";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +9,7 @@ import {
   Tooltip, ResponsiveContainer, ReferenceLine,
 } from "recharts";
 import { TrendingUp, TrendingDown, Plus, Trash2, Edit2, Check, X, Wallet, CreditCard, Home, Car, Briefcase, PiggyBank, DollarSign, Building, BarChart3, Flag, Sparkles } from "lucide-react";
-import { userCurrency, currencySymbol, dateLocale } from "@/lib/userPrefs";
+import { currencySymbol, dateLocale, formatMoney } from "@/lib/userPrefs";
 import { setSynced, removeSynced } from "@/lib/userData";
 import { EMPTY_LINKED, fetchLinkedNetWorth, hasLinked, type LinkedNetWorth } from "@/lib/netWorth";
 
@@ -72,14 +73,14 @@ const ASSET_COLORS: Record<AssetType, string> = {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(v);
+  formatMoney(v);
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
 function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  return localISO();
 }
 
 function loadData(): NetWorthData {
@@ -157,10 +158,10 @@ function ItemRow({ id, name, value, type, Icon, colorClass, onDelete, onEdit }: 
             placeholder="0"
           />
         </div>
-        <button onClick={commit} className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg">
+        <button aria-label="Save" onClick={commit} className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg">
           <Check className="w-4 h-4" />
         </button>
-        <button onClick={() => setEditing(false)} className="p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
+        <button aria-label="Cancel" onClick={() => setEditing(false)} className="p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -173,17 +174,17 @@ function ItemRow({ id, name, value, type, Icon, colorClass, onDelete, onEdit }: 
         <Icon className="w-4 h-4" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{name}</p>
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 break-words sm:truncate">{name}</p>
         <p className="text-xs text-gray-400 dark:text-gray-500">{type}</p>
       </div>
       <span className="text-sm font-bold text-gray-800 dark:text-gray-100">{fmt(value)}</span>
-      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="flex gap-1 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100">
         <button onClick={() => { setEditName(name); setEditValue(value.toString()); setEditing(true); }}
-          className="p-1 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded">
+          aria-label={`Edit ${name}`} className="p-2 sm:p-1 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded">
           <Edit2 className="w-3.5 h-3.5" />
         </button>
         <button onClick={() => onDelete(id)}
-          className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded">
+          aria-label={`Delete ${name}`} className="p-2 sm:p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded">
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>

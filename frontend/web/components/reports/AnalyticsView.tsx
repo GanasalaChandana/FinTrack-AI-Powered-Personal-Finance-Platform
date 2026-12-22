@@ -1,5 +1,7 @@
 "use client";
 
+import { localISO } from "@/lib/dates";
+import { categoryTrends } from "@/lib/utils/categoryTrends";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -8,15 +10,14 @@ import {
 } from "recharts";
 import { BarChart3, TrendingUp, ShoppingBag, Calendar, DollarSign, Loader2, ArrowUpRight, Trophy, Search } from "lucide-react";
 import { transactionsAPI, type Transaction } from "@/lib/api";
-import { userCurrency, currencySymbol, dateLocale } from "@/lib/userPrefs";
+import { currencySymbol, dateLocale, formatMoney } from "@/lib/userPrefs";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(v);
+  formatMoney(v);
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const CATEGORY_COLORS: Record<string, string> = {
   "Food & Dining":    "#f59e0b",
@@ -127,46 +128,6 @@ function getDayOfWeekData(transactions: Transaction[]) {
   }));
 }
 
-function getCategoryTrends(transactions: Transaction[]) {
-  // Last 6 months
-  const now = new Date();
-  const months: { key: string; label: string }[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push({
-      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
-      label: MONTHS[d.getMonth()],
-    });
-  }
-
-  // Get top 5 categories by total spend
-  const catTotals = new Map<string, number>();
-  transactions.filter(isExpense).forEach((t) => {
-    const c = t.category || "Other";
-    catTotals.set(c, (catTotals.get(c) ?? 0) + Math.abs(t.amount));
-  });
-  const topCats = [...catTotals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([c]) => c);
-
-  return {
-    data: months.map(({ key, label }) => {
-      const row: Record<string, string | number> = { month: label };
-      topCats.forEach((cat) => {
-        row[cat] = parseFloat(
-          transactions
-            .filter((t) => isExpense(t) && t.date?.startsWith(key) && t.category === cat)
-            .reduce((s, t) => s + Math.abs(t.amount), 0)
-            .toFixed(2)
-        );
-      });
-      return row;
-    }),
-    categories: topCats,
-  };
-}
-
 function getSizeDistribution(transactions: Transaction[]) {
   const expenses = transactions.filter(isExpense);
   const buckets = [
@@ -243,13 +204,14 @@ export default function AnalyticsView() {
   const filtered = useMemo(() => {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - parseInt(range));
-    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    const cutoffStr = localISO(cutoff);
     return transactions.filter((t) => t.date >= cutoffStr);
   }, [transactions, range]);
 
   const topMerchants = useMemo(() => getTopMerchants(filtered), [filtered]);
   const dayOfWeek    = useMemo(() => getDayOfWeekData(filtered), [filtered]);
-  const { data: trendData, categories: trendCats } = useMemo(() => getCategoryTrends(filtered), [filtered]);
+  // Always six months, from everything: cut to 30 or 90 days, the earlier months would show as $0
+  const { rows: trendData, top: trendCats } = useMemo(() => categoryTrends(transactions, 6), [transactions]);
   const sizeDist     = useMemo(() => getSizeDistribution(filtered), [filtered]);
   const stats        = useMemo(() => getSummaryStats(filtered), [filtered]);
   // Merchant leaderboard uses ALL transactions (not range-filtered) for full history
@@ -590,7 +552,7 @@ export default function AnalyticsView() {
           <div className="flex items-center justify-between mb-5">
             <div>
               <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">Category Trends</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Monthly spend across your top 5 categories</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Monthly spend in your top 5 categories, last 6 months</p>
             </div>
             <TrendingUp className="w-5 h-5 text-emerald-500" />
           </div>

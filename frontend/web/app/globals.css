@@ -1012,6 +1012,8 @@ button:not(:disabled):active {
 
 /* Keep the install banner out of the way while Plaid's bank window is open */
 html[data-plaid-open] .pwa-install-banner { display: none !important; }
+/* …and while any window is open: on phones it sits right over the Save and Skip buttons */
+html:has(.fixed.inset-0) .pwa-install-banner { display: none !important; }
 
 /* A solid colour behind every gradient. Some browsers, extensions and contrast settings
    drop background images, which left white text on a white card. Text gradients
@@ -1028,3 +1030,6 @@ html[data-plaid-open] .pwa-install-banner { display: none !important; }
 [class*="bg-gradient-to-"].from-red-600:not(.bg-clip-text)     { background-color: #dc2626; }
 [class*="bg-gradient-to-"].from-red-500:not(.bg-clip-text)     { background-color: #ef4444; }
 [class*="bg-gradient-to-"].from-amber-400:not(.bg-clip-text)   { background-color: #fbbf24; }
+
+/* Chart gridlines are drawn in a light grey that glares on dark cards */
+.dark .recharts-cartesian-grid line { stroke: #334155; }

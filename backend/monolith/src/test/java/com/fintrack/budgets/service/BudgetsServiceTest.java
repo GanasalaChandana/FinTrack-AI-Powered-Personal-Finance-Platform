@@ -164,6 +164,22 @@ class BudgetsServiceTest {
         }
 
         @Test
+        @DisplayName("updates the limit instead of adding a second budget for the same category and month")
+        void createBudget_sameCategoryUpdatesExisting() {
+            Budget existing = buildBudget(7L, USER_ID, 200.0, 0.0);
+            when(budgetRepository.findByUserIdAndMonth(USER_ID, MONTH)).thenReturn(java.util.List.of(existing));
+            when(budgetRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            when(transactionRepository.sumExpensesByCategoryAndMonth(anyString(), anyString(), anyString()))
+                    .thenReturn(BigDecimal.ZERO);
+
+            Budget result = budgetsService.createBudget(Budget.builder()
+                    .userId(USER_ID).category(" " + CATEGORY.toUpperCase()).budget(350.0).month(MONTH).build());
+
+            assertThat(result.getId()).isEqualTo(7L);
+            assertThat(result.getBudget()).isEqualTo(350.0);
+        }
+
+        @Test
         @DisplayName("immediately syncs spent from transactions after creation")
         void createBudget_syncsSpentImmediately() {
             Budget input = buildBudget(null, USER_ID, 500.0, 0.0);

@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { userCurrency, currencySymbol } from "@/lib/userPrefs";
+import { currencySymbol, formatMoney } from "@/lib/userPrefs";
 
 interface SpendingData {
   month: string;
@@ -25,11 +25,7 @@ interface SpendingTrendChartProps {
 }
 
 const formatCurrency = (value: number) => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: userCurrency(),
-    minimumFractionDigits: 0,
-  }).format(value);
+  return formatMoney(value);
 };
 
 export function SpendingTrendChart({ data }: SpendingTrendChartProps) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { localISO } from "@/lib/dates";
 import { useState } from "react";
 
 import {
@@ -96,7 +97,7 @@ function StepIncome({ onNext }: { onNext: () => void }) {
         category: "Salary",
         amount,
         type: "income",
-        date: new Date().toISOString().split("T")[0],
+        date: localISO(),
         status: "completed",
       });
     } catch { /* proceed anyway */ }
@@ -296,7 +297,7 @@ function StepGoal({ onNext }: { onNext: () => void }) {
         name: goalName.trim(),
         targetAmount: amount,
         currentAmount: 0,
-        deadline: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+        deadline: localISO(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)),
         category: "Savings",
       });
     } catch { /* proceed anyway */ }

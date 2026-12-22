@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Edit2, Trash2, Target, Calendar } from 'lucide-react';
 import { type Goal } from '@/lib/api';
-import { userCurrency, dateLocale } from "@/lib/userPrefs";
+import { dateLocale, formatMoney } from "@/lib/userPrefs";
 
 interface GoalProgressCardProps {
   goal: Goal;
@@ -14,11 +14,7 @@ interface GoalProgressCardProps {
 }
 
 const formatCurrency = (value: number) =>
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: userCurrency(),
-    minimumFractionDigits: 0,
-  }).format(value);
+  formatMoney(value);
 
 const formatDate = (dateStr: string | undefined): string => {
   if (!dateStr) return 'No date';

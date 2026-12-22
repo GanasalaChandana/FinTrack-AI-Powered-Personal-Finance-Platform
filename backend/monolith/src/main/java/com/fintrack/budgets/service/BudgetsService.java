@@ -165,6 +165,19 @@ public class BudgetsService {
         if (budget.getMonth() == null || budget.getMonth().isEmpty()) {
             budget.setMonth(YearMonth.now().format(DateTimeFormatter.ofPattern("yyyy-MM")));
         }
+
+        // One budget per category and month: a second one would count the limit twice
+        Budget existing = budgetRepository.findByUserIdAndMonth(budget.getUserId(), budget.getMonth()).stream()
+                .filter(b -> b.getCategory() != null && budget.getCategory() != null
+                        && b.getCategory().trim().equalsIgnoreCase(budget.getCategory().trim()))
+                .findFirst().orElse(null);
+        if (existing != null) {
+            applySharing(existing, budget.getShareWithHousehold(), budget.getUserId());
+            existing.setBudget(budget.getBudget());
+            existing.setIcon(budget.getIcon());
+            existing.setColor(budget.getColor());
+            return syncSpent(budgetRepository.save(existing));
+        }
         if (budget.getIsActive() == null) {
             budget.setIsActive(true);
         }

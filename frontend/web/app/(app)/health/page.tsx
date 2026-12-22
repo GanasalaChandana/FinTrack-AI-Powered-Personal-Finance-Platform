@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { Loader2, TrendingUp, AlertCircle, CheckCircle, Target, Lightbulb, Sparkles, Shield, Star } from "lucide-react";
-import { transactionsAPI, budgetsAPI, type Transaction, type Budget } from "@/lib/api";
+import { transactionsAPI, budgetsAPI, goalsAPI, type Transaction, type Budget, type Goal } from "@/lib/api";
+import { buildHealthData, loadManualMoney } from "@/lib/healthData";
+import { fetchLinkedNetWorth } from "@/lib/netWorth";
 
 // Scoring lives in one place, shared with the dashboard widget (the two copies had
 // drifted: different grade thresholds gave the same score different grades).
@@ -218,7 +220,7 @@ function FinancialHealthScore({ data }: { data: FinancialData }) {
         <div className="p-6">
           <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 mb-5">Score Breakdown</h3>
           <div className="space-y-5">
-            {Object.entries(score.components).map(([key, component]) => {
+            {Object.entries(score.components).filter(([key, c]) => key !== "paymentHistory" || c.maxScore > 0).map(([key, component]) => {
               const st = STATUS_STYLES[component.status];
               const Icon = COMPONENT_ICONS[key] ?? CheckCircle;
               const scored = component.maxScore > 0;
@@ -300,42 +302,6 @@ function FinancialHealthScore({ data }: { data: FinancialData }) {
   );
 }
 
-// ── Field-alias resolvers (same pattern as dashboard fix) ─────────────────────
-
-const resolveSpent = (budget: Budget): number => {
-  const b = budget as unknown as Record<string, unknown>; // older payloads used other field names
-  const candidates = [
-    b.spent, b.usedAmount, b.amountSpent, b.amount_spent,
-    b.currentSpending, b.current_spending, b.totalSpent,
-    b.total_spent, b.used, b.consumed, b.actual,
-  ];
-  for (const val of candidates) {
-    if (typeof val === "number" && !isNaN(val)) return val;
-    if (typeof val === "string" && val.trim() !== "") {
-      const p = parseFloat(val);
-      if (!isNaN(p)) return p;
-    }
-  }
-  return 0;
-};
-
-const resolveLimit = (budget: Budget): number => {
-  const b = budget as unknown as Record<string, unknown>;
-  const candidates = [
-    b.budget, b.limit, b.amount, b.budgetAmount, b.budget_amount,
-    b.targetAmount, b.target_amount, b.monthlyLimit, b.monthly_limit,
-    b.allocatedAmount, b.allocated_amount, b.budgeted,
-  ];
-  for (const val of candidates) {
-    if (typeof val === "number" && !isNaN(val) && val > 0) return val;
-    if (typeof val === "string" && val.trim() !== "") {
-      const p = parseFloat(val);
-      if (!isNaN(p) && p > 0) return p;
-    }
-  }
-  return 0;
-};
-
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function HealthPage() {
@@ -349,57 +315,12 @@ export default function HealthPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [transactions, budgets] = await Promise.all([
+      const [transactions, budgets, goals, linked] = await Promise.all([
         transactionsAPI.getAll().catch(() => [] as Transaction[]),
         budgetsAPI.getAll().catch(() => [] as Budget[]),
+        goalsAPI.getAll().catch(() => [] as Goal[]),
+        fetchLinkedNetWorth(),
       ]);
-
-      // ── Income / Expenses ────────────────────────────────────────────────
-      const income   = transactions
-        .filter((t) => t.type === "income")
-        .reduce((s: number, t) => s + (t.amount ?? 0), 0);
-      const expenses = transactions
-        .filter((t) => t.type === "expense")
-        .reduce((s: number, t) => s + (t.amount ?? 0), 0);
-
-      // ── Budget totals (✅ uses resolveLimit/resolveSpent aliases) ────────
-      const totalBudget = budgets.reduce((s: number, b) => s + resolveLimit(b), 0);
-      const totalSpent  = budgets.reduce((s: number, b) => s + resolveSpent(b), 0);
-
-      // ── Savings ──────────────────────────────────────────────────────────
-      const savings = transactions
-        .filter(
-          (t) =>
-            t.category?.toLowerCase().includes("savings")
-        )
-        .reduce((s: number, t) => s + Math.abs(t.amount ?? 0), 0);
-
-      // ── Debt ─────────────────────────────────────────────────────────────
-      const debt = transactions
-        .filter(
-          (t) =>
-            ["debt", "loan", "credit card"].some((k) =>
-              t.category?.toLowerCase().includes(k)
-            )
-        )
-        .reduce((s: number, t) => s + Math.abs(t.amount ?? 0), 0);
-
-      // ── Emergency fund ───────────────────────────────────────────────────
-      const emergency = transactions
-        .filter(
-          (t) =>
-            t.category?.toLowerCase().includes("emergency")
-        )
-        .reduce((s: number, t) => s + Math.abs(t.amount ?? 0), 0);
-
-      // ── Payment history ──────────────────────────────────────────────────
-      const payments = transactions.filter(
-        (t) =>
-          ["bill", "payment"].some((k) => t.category?.toLowerCase().includes(k))
-      );
-      // Transactions don't record due dates, so there's no late-payment data:
-      // every bill payment counts as on time (as it effectively did before)
-      const onTime = payments.length;
 
       if (transactions.length === 0 && budgets.length === 0) {
         setError(
@@ -407,17 +328,7 @@ export default function HealthPage() {
         );
       }
 
-      setFinancialData({
-        monthlyIncome:   income,
-        monthlyExpenses: expenses,
-        totalSavings:    savings,
-        totalDebt:       debt,
-        emergencyFund:   emergency,
-        monthlyBudget:   totalBudget,
-        actualSpending:  totalSpent,
-        onTimePayments:  onTime,
-        totalPayments:   payments.length,
-      });
+      setFinancialData(buildHealthData(transactions, budgets, goals, loadManualMoney(), linked));
     } catch {
       setError("Failed to load financial data. Please check your connection and try again.");
     } finally {

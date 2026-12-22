@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { userCurrency, currencySymbol } from "@/lib/userPrefs";
+import { currencySymbol, formatMoney } from "@/lib/userPrefs";
 
 interface BudgetData {
   category: string;
@@ -37,11 +37,7 @@ const formatAxisTick = (value: number): string => {
 };
 
 const formatCurrency = (value: number): string =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: userCurrency(),
-    minimumFractionDigits: 0,
-  }).format(value);
+  formatMoney(value);
 
 // ── Custom tooltip ────────────────────────────────────────────────────────────
 

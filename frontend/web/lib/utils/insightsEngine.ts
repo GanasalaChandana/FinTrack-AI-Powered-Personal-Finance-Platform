@@ -2,9 +2,10 @@
 // Rule-based spending insights and the savings action plan (Insights page).
 // Pure functions so they can be unit-tested.
 
+import { parseDay } from "@/lib/dates";
 import type { Transaction as ApiTransaction } from "@/lib/api";
 import { detectRecurring } from "@/lib/utils/recurringDetection";
-import { currencySymbol } from "@/lib/userPrefs";
+import { currencySymbol, formatMoney } from "@/lib/userPrefs";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -75,7 +76,9 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
 
   const expenses     = transactions.filter((t) => isType(t, "expense"));
   const thisMonth    = expenses.filter((t) => t.date?.startsWith(thisMonthKey));
-  const lastMonth    = expenses.filter((t) => t.date?.startsWith(lastMonthKey));
+  // Up to the same day, or a month in progress would always look like a drop
+  const today        = String(now.getDate()).padStart(2, "0");
+  const lastMonth    = expenses.filter((t) => t.date?.startsWith(lastMonthKey) && t.date.slice(8, 10) <= today);
 
   const thisTotal = thisMonth.reduce((s, t) => s + Math.abs(t.amount), 0);
   const lastTotal = lastMonth.reduce((s, t) => s + Math.abs(t.amount), 0);
@@ -87,7 +90,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
       insights.push({
         id: "mom-spike", type: "warning", priority: 1,
         title: `Spending Up ${pctChange.toFixed(0)}% This Month`,
-        message: `You've spent ${currencySymbol()}${thisTotal.toFixed(2)} this month vs ${currencySymbol()}${lastTotal.toFixed(2)} last month — a ${currencySymbol()}${(thisTotal - lastTotal).toFixed(2)} increase.`,
+        message: `You've spent ${formatMoney(thisTotal)} so far this month vs ${formatMoney(lastTotal)} by this day last month — a ${formatMoney((thisTotal - lastTotal))} increase.`,
         impact: pctChange > 50 ? "high" : "medium",
         amount: thisTotal - lastTotal, actionable: true,
         actions: ["Review this month's new expenses", "Identify which category spiked", "Set a monthly spending cap"],
@@ -96,7 +99,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
       insights.push({
         id: "mom-drop", type: "success", priority: 4,
         title: `Great Job — Spending Down ${Math.abs(pctChange).toFixed(0)}%`,
-        message: `You spent ${currencySymbol()}${(lastTotal - thisTotal).toFixed(2)} less this month than last month. Keep it up!`,
+        message: `You spent ${formatMoney((lastTotal - thisTotal))} less so far this month than by this day last month. Keep it up!`,
         impact: "low", amount: lastTotal - thisTotal, actionable: false,
       });
     }
@@ -117,7 +120,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
       insights.push({
         id: "top-category", type: "info", priority: 2,
         title: `${topCat} Dominates Your Spending`,
-        message: `${topCat} is ${pct.toFixed(0)}% of all expenses — ${currencySymbol()}${topAmt.toFixed(2)} total.` +
+        message: `${topCat} is ${pct.toFixed(0)}% of all expenses — ${formatMoney(topAmt)} total.` +
           (fixed ? " It's mostly a fixed cost, so the time to act is at renewal or when you compare providers." : ""),
         impact: pct > 50 ? "high" : "medium",
         category: topCat, amount: topAmt, actionable: true,
@@ -142,7 +145,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
       insights.push({
         id: `cat-spike-${cat}`, type: "warning", priority: 2,
         title: `${cat} Spending Jumped ${(((amt - prev) / prev) * 100).toFixed(0)}%`,
-        message: `${cat} went from ${currencySymbol()}${prev.toFixed(2)} to ${currencySymbol()}${amt.toFixed(2)} this month.`,
+        message: `${cat} went from ${formatMoney(prev)} by this day last month to ${formatMoney(amt)} so far this month.`,
         impact: "medium", category: cat, amount: amt - prev, actionable: true,
         actions: [`Review ${cat} transactions`, "Set a budget alert", "Find substitutes"],
       });
@@ -156,7 +159,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
     insights.push({
       id: "impulse", type: "warning", priority: 2,
       title: "Micro-Spending Adding Up",
-      message: `${small.length} transactions under ${currencySymbol()}${THRESHOLDS.microSpendMax} totalled ${currencySymbol()}${smallTotal.toFixed(2)}. Small buys compound fast.`,
+      message: `${small.length} transactions under ${currencySymbol()}${THRESHOLDS.microSpendMax} totalled ${formatMoney(smallTotal)}. Small buys compound fast.`,
       impact: "medium", amount: smallTotal, actionable: true,
       actions: ["Apply the 24-hour rule before small purchases", "Set a daily cash allowance", "Delete shopping apps"],
       // 30% of the monthly average, per year (smallTotal spans the whole history)
@@ -170,7 +173,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
     insights.push({
       id: "subscriptions", type: "tip", priority: 3,
       title: `${subs.count} Subscription${subs.count === 1 ? "" : "s"} Detected`,
-      message: `${subs.names.slice(0, 3).join(", ")}${subs.count > 3 ? "…" : ""} cost ${currencySymbol()}${subs.monthly.toFixed(2)}/month — ${currencySymbol()}${(subs.monthly * 12).toFixed(2)}/year.`,
+      message: `${subs.names.slice(0, 3).join(", ")}${subs.count > 3 ? "…" : ""} cost ${formatMoney(subs.monthly)}/month — ${formatMoney((subs.monthly * 12))}/year.`,
       impact: "medium", amount: subs.monthly, actionable: true,
       actions: ["List every active subscription", "Cancel unused services", "Switch to annual billing (saves ~20%)"],
       savingsEstimate: subs.monthly * 0.25 * 12, // cut 25%
@@ -180,7 +183,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
   // ── 6. Weekend vs weekday ──────────────────────────────────────────────────
   let weekend = 0, weekday = 0;
   expenses.forEach((t) => {
-    const d = new Date(t.date).getDay();
+    const d = parseDay(t.date).getDay();
     if (d === 0 || d === 6) weekend += Math.abs(t.amount); else weekday += Math.abs(t.amount);
   });
   const wkPct = weekend + weekday > 0 ? (weekend / (weekend + weekday)) * 100 : 0;
@@ -188,7 +191,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
     insights.push({
       id: "weekend", type: "tip", priority: 4,
       title: "Weekend Spending Pattern",
-      message: `${wkPct.toFixed(0)}% of spending (${currencySymbol()}${weekend.toFixed(2)}) happens on weekends.`,
+      message: `${wkPct.toFixed(0)}% of spending (${formatMoney(weekend)}) happens on weekends.`,
       impact: "low", amount: weekend, actionable: true,
       actions: ["Plan weekend activities in advance", "Meal prep on Fridays", "Set a weekly fun budget"],
     });
@@ -214,7 +217,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
       insights.push({
         id: "good-savings", type: "success", priority: 5,
         title: `Excellent Savings Rate: ${savingsRate.toFixed(0)}%`,
-        message: `Saving ${savingsRate.toFixed(0)}% of income puts you ahead of 80% of people. Keep it up!`,
+        message: `You've kept ${savingsRate.toFixed(0)}% of this month's income so far, well above the 20% usually recommended. Keep it up!`,
         impact: "low", actionable: false,
       });
     }
@@ -223,7 +226,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
   // ── 8. Best spending day ──────────────────────────────────────────────────
   const byDay: Record<number, number[]> = {};
   expenses.forEach((t) => {
-    const d = new Date(t.date).getDay();
+    const d = parseDay(t.date).getDay();
     (byDay[d] = byDay[d] ?? []).push(Math.abs(t.amount));
   });
   const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -236,7 +239,7 @@ export function generateInsights(transactions: ApiTransaction[]): SpendingInsigh
     insights.push({
       id: "best-day", type: "success", priority: 6,
       title: `${bestDay} Is Your Best Day`,
-      message: `Your average spend on ${bestDay} is only ${currencySymbol()}${lowest.toFixed(2)} — your most controlled spending day.`,
+      message: `Your average spend on ${bestDay} is only ${formatMoney(lowest)} — your most controlled spending day.`,
       impact: "low", actionable: false,
     });
   }

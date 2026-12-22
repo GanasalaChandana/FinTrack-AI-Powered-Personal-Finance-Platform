@@ -160,7 +160,7 @@ function calculateDebtToIncome(data: FinancialData): ComponentScore {
   if (dti === 0) {
     score = 100;
     status = 'excellent';
-    description = 'Debt-free! Excellent financial position.';
+    description = 'No debts recorded. If you have any, add them on Net Worth so they count.';
   } else if (dti <= 36) {
     score = 90;
     status = 'excellent';
@@ -272,9 +272,11 @@ function calculateBudgetAdherence(data: FinancialData): ComponentScore {
 }
 
 function calculatePaymentHistory(data: FinancialData): ComponentScore {
-  const onTimeRate = data.totalPayments > 0 
-    ? (data.onTimePayments / data.totalPayments) * 100
-    : 100;
+  // Nothing known about due dates → left out of the total, not assumed perfect
+  if (data.totalPayments === 0) {
+    return { score: 0, maxScore: 0, percentage: 0, status: 'none', description: 'No payment records to score.' };
+  }
+  const onTimeRate = (data.onTimePayments / data.totalPayments) * 100;
 
   let score = 0;
   let status: ComponentScore['status'] = 'poor';

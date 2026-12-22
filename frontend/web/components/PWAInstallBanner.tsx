@@ -85,7 +85,8 @@ export function PWAInstallBanner() {
         <style>{`@keyframes slideUp { from { transform: translateX(-50%) translateY(20px); opacity:0 } to { transform: translateX(-50%) translateY(0); opacity:1 } }`}</style>
         <button
           onClick={handleDismiss}
-          style={{ position: "absolute", top: "10px", right: "10px", background: "none", border: "none", cursor: "pointer", color: "#94a3b8" }}
+          style={{ position: "absolute", top: "2px", right: "2px", padding: "10px", background: "none", border: "none", cursor: "pointer", color: "#94a3b8" }}
+          aria-label="Dismiss"
         >
           <X size={16} />
         </button>
@@ -129,7 +130,7 @@ export function PWAInstallBanner() {
 
       <button
         onClick={handleDismiss}
-        style={{ position: "absolute", top: "12px", right: "12px", background: "none", border: "none", cursor: "pointer", color: "#94a3b8", padding: "2px" }}
+        style={{ position: "absolute", top: "4px", right: "4px", background: "none", border: "none", cursor: "pointer", color: "#94a3b8", padding: "10px" }}
         aria-label="Dismiss"
       >
         <X size={16} />

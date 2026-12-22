@@ -16,6 +16,13 @@ export function userCurrency(): CurrencyCode {
   return (CURRENCIES as readonly string[]).includes(c ?? "") ? (c as CurrencyCode) : "USD";
 }
 
+/** "$1,500" for whole amounts, "$1,500.50" otherwise (never "$1,500.5"). */
+export function formatMoney(v: number): string {
+  const currency = userCurrency();
+  const digits = currency === "JPY" || Math.abs(v - Math.round(v)) < 0.005 ? 0 : 2;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+}
+
 /** Just the symbol, for places that build text like "$120/month". */
 export function currencySymbol(): string {
   const part = new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency() })

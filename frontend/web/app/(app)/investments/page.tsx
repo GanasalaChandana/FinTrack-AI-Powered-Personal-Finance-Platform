@@ -187,7 +187,7 @@ export default function InvestmentsPage() {
                     {(h.symbol ?? h.name).slice(0, 4)}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{h.name}</p>
+                    <p className="line-clamp-2 font-semibold text-gray-900 dark:text-gray-100 sm:block sm:truncate">{h.name}</p>
                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                       {h.symbol ? `${h.symbol} · ` : ""}{qty(Number(h.quantity))} × {money(h.price)}
                       {h.accountName ? ` · ${h.accountName}` : ""}

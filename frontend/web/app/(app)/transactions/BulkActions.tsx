@@ -179,7 +179,7 @@ export function BulkActions({
               className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
             >
               <Tag className="w-4 h-4" />
-              <span className="hidden sm:inline">Categorize</span>
+              <span className="sr-only sm:not-sr-only">Categorize</span>
             </button>
 
             {/* Export Menu */}
@@ -190,7 +190,7 @@ export function BulkActions({
                 className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
               >
                 <Download className="w-4 h-4" />
-                <span className="hidden sm:inline">Export</span>
+                <span className="sr-only sm:not-sr-only">Export</span>
                 <ChevronDown className="w-3 h-3" />
               </button>
 
@@ -247,7 +247,7 @@ export function BulkActions({
               title={selectedCount !== 1 ? "Select exactly one transaction to duplicate" : "Duplicate transaction"}
             >
               <Copy className="w-4 h-4" />
-              <span className="hidden sm:inline">Duplicate</span>
+              <span className="sr-only sm:not-sr-only">Duplicate</span>
             </button>
 
             {/* Delete Selected */}

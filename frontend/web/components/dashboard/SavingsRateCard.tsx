@@ -1,12 +1,13 @@
 "use client";
 
+import { parseDay } from "@/lib/dates";
 import React, { useMemo } from "react";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { TrendingUp, TrendingDown, Minus, PiggyBank } from "lucide-react";
 import type { Transaction } from "@/lib/api";
-import { userCurrency } from "@/lib/userPrefs";
+import { formatMoney } from "@/lib/userPrefs";
 
 interface SavingsRateCardProps {
   transactions: Transaction[];
@@ -18,7 +19,7 @@ function getMonthlyRates(transactions: Transaction[]): Array<{ month: string; ra
   const map = new Map<string, { income: number; expenses: number }>();
 
   transactions.forEach(t => {
-    const d = new Date(t.date);
+    const d = parseDay(t.date);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const cur = map.get(key) ?? { income: 0, expenses: 0 };
     if (t.type === "income" || t.type === "INCOME") cur.income += Math.abs(t.amount);
@@ -37,7 +38,7 @@ function getMonthlyRates(transactions: Transaction[]): Array<{ month: string; ra
 }
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(v);
+  formatMoney(v);
 
 export function SavingsRateCard({ transactions }: SavingsRateCardProps) {
   const monthlyData = useMemo(() => getMonthlyRates(transactions), [transactions]);

@@ -3,14 +3,15 @@
 import { useMemo } from "react";
 import { TrendingUp, TrendingDown, Minus, CalendarDays } from "lucide-react";
 import { Transaction } from "@/lib/api";
-import { userCurrency } from "@/lib/userPrefs";
+import { usualRestOfMonth } from "@/lib/utils/budgetForecast";
+import { formatMoney } from "@/lib/userPrefs";
 
 interface Props {
   transactions: Transaction[];
 }
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(v);
+  formatMoney(v);
 
 export function MonthEndForecastCard({ transactions }: Props) {
   const data = useMemo(() => {
@@ -34,8 +35,9 @@ export function MonthEndForecastCard({ transactions }: Props) {
     // Daily burn rate based on days passed
     const dailyRate = daysPassed > 0 ? spentSoFar / daysPassed : 0;
 
-    // Projected month-end total
-    const projected = dailyRate * daysInMonth;
+    // Projected month-end total (same method as the Budget Forecast card)
+    const rest = usualRestOfMonth(transactions, now);
+    const projected = rest === null ? dailyRate * daysInMonth : spentSoFar + rest;
 
     // Previous month for comparison
     const prevDate = new Date(year, month - 1, 1);

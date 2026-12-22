@@ -1,5 +1,6 @@
 "use client";
 
+import { addMonths, localISO } from "@/lib/dates";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Plus, Trash2, Pencil, Target, TrendingUp, CalendarDays, X, Sparkles, Wand2 } from "lucide-react";
@@ -109,7 +110,7 @@ function logContribution(goalId: string, amount: number) {
   try {
     const key  = CONTRIB_PREFIX + goalId;
     const prev = JSON.parse(localStorage.getItem(key) ?? "[]") as ContribEntry[];
-    prev.push({ date: new Date().toISOString().slice(0, 10), amount });
+    prev.push({ date: localISO(), amount });
     setSynced(key, JSON.stringify(prev.slice(-24))); // keep ~2 years
   } catch {}
 }
@@ -193,7 +194,7 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
           <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
             {initial?.id ? "Edit Goal" : "Create New Goal"}
           </h2>
-          <button onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -367,7 +368,7 @@ function ContributeModal({ goal, onSave, onClose }: ContributeModalProps) {
       <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">Add Contribution</h2>
-          <button onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"><X className="w-5 h-5" /></button>
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"><X className="w-5 h-5" /></button>
         </div>
 
         {/* Goal info */}
@@ -443,8 +444,7 @@ function projectedCompletion(goal: Goal): { date: string; months: number } | nul
   const monthly = goal.monthlyContribution;
   if (!monthly || monthly <= 0) return null;
   const months = Math.ceil(remaining / monthly);
-  const d = new Date();
-  d.setMonth(d.getMonth() + months);
+  const d = addMonths(new Date(), months);
   return {
     date: d.toLocaleDateString(dateLocale(), { month: "short", year: "numeric" }),
     months,
@@ -565,10 +565,10 @@ function GoalCard({ goal, onEdit, onDelete, onContribute }: GoalCardProps) {
 
         {/* Action buttons */}
         <div className="flex items-center gap-1">
-          <button onClick={() => onEdit(goal)} className="p-2.5 sm:p-1.5 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition">
+          <button aria-label={`Edit ${goal.name}`} onClick={() => onEdit(goal)} className="p-2.5 sm:p-1.5 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition">
             <Pencil className="w-3.5 h-3.5" />
           </button>
-          <button onClick={() => onDelete(goal.id)} className="p-2.5 sm:p-1.5 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition">
+          <button aria-label={`Delete ${goal.name}`} onClick={() => onDelete(goal.id)} className="p-2.5 sm:p-1.5 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition">
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -626,10 +626,10 @@ function GoalCard({ goal, onEdit, onDelete, onContribute }: GoalCardProps) {
               <span className="font-semibold text-indigo-600 dark:text-indigo-400">{fmt(reqMo)}/mo</span>
             </div>
           )}
-          {goal.monthlyContribution && goal.monthlyContribution > 0 && (
+          {(goal.monthlyContribution ?? 0) > 0 && (
             <div className="flex items-center justify-between text-xs">
               <span className="text-gray-500 dark:text-gray-400">📈 Current contribution</span>
-              <span className="font-semibold text-gray-700 dark:text-gray-200">{fmt(goal.monthlyContribution)}/mo</span>
+              <span className="font-semibold text-gray-700 dark:text-gray-200">{fmt(goal.monthlyContribution ?? 0)}/mo</span>
             </div>
           )}
         </div>
@@ -771,7 +771,7 @@ function WizardModal5030({ onApply, onClose }: { onApply: (b: AppliedBudget[]) =
             <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">50 / 30 / 20 Budget Wizard</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">50% Needs · 30% Wants · 20% Savings</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition">
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition">
             <X className="w-5 h-5" />
           </button>
         </div>

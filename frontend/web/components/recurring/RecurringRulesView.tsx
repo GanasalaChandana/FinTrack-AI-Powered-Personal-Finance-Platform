@@ -1,5 +1,6 @@
 "use client";
 
+import { localISO, parseDay } from "@/lib/dates";
 import { useState, useEffect, useCallback } from "react";
 import { Loader2, RefreshCw, AlertCircle, Sparkles, X, CheckCircle, Trash2, Plus, TrendingDown, TrendingUp, Clock } from "lucide-react";
 import { authAPI, removeToken, transactionsAPI, type Transaction as ApiTransaction } from "@/lib/api";
@@ -97,7 +98,7 @@ function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id
         <div key={t.id} className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-semibold text-white pointer-events-auto ${colors[t.type]}`}>
           {icons[t.type]}
           <span>{t.msg}</span>
-          <button onClick={() => onDismiss(t.id)} className="ml-1 opacity-70 hover:opacity-100">
+          <button aria-label="Dismiss" onClick={() => onDismiss(t.id)} className="ml-1 opacity-70 hover:opacity-100">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -141,7 +142,7 @@ function fmt(n: number) {
 
 function daysUntil(dateStr: string): number {
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const d     = new Date(dateStr);
+  const d     = parseDay(dateStr);
   return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
@@ -159,7 +160,7 @@ const CATEGORIES = [
 ];
 
 function AddRuleForm({ onSave, onClose }: AddRuleFormProps) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = localISO();
   const [form, setForm] = useState({
     description: "", amount: "", type: "EXPENSE", frequency: "MONTHLY",
     category: "Bills & Utilities", startDate: today, endDate: "",
@@ -199,7 +200,7 @@ function AddRuleForm({ onSave, onClose }: AddRuleFormProps) {
       <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b dark:border-gray-700">
           <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">Add Recurring Rule</h2>
-          <button onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"><X className="w-5 h-5" /></button>
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
@@ -297,7 +298,7 @@ function SavedRulesSection({ rules, onDelete, onToggle, onAdd }: SavedRulesSecti
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-base font-bold text-gray-800 dark:text-gray-200">Saved Rules</h2>
           <button onClick={onAdd}
-            className="flex items-center gap-1.5 text-xs font-semibold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">
+            className="flex flex-shrink-0 whitespace-nowrap items-center gap-1.5 text-xs font-semibold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">
             <Plus className="w-3.5 h-3.5" /> Add Rule
           </button>
         </div>
@@ -328,7 +329,7 @@ function SavedRulesSection({ rules, onDelete, onToggle, onAdd }: SavedRulesSecti
           </p>
         </div>
         <button onClick={onAdd}
-          className="flex items-center gap-1.5 text-xs font-semibold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">
+          className="flex flex-shrink-0 whitespace-nowrap items-center gap-1.5 text-xs font-semibold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">
           <Plus className="w-3.5 h-3.5" /> Add Rule
         </button>
       </div>
@@ -381,7 +382,7 @@ function SavedRulesSection({ rules, onDelete, onToggle, onAdd }: SavedRulesSecti
                 className="px-2 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition flex-shrink-0">
                 {rule.active ? "Pause" : "Resume"}
               </button>
-              <button
+              <button aria-label="Delete rule"
                 onClick={() => onDelete(rule.id)}
                 className="p-1.5 text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition flex-shrink-0">
                 <Trash2 className="w-4 h-4" />
@@ -459,7 +460,7 @@ export default function RecurringRulesView() {
   // Create rule — POST to backend
   const handleCreateRule = useCallback(async (rule: RecurringRuleDraft) => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = localISO();
       const payload: CreateRulePayload = {
         description: rule.pattern || "Recurring transaction",
         amount:      Math.abs(rule.amount ?? 0),

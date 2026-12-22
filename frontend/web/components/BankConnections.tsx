@@ -1,5 +1,6 @@
 "use client";
 
+import { parseServerTime } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import { Landmark, Loader2, RefreshCw, Unlink, Plus, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
@@ -132,7 +133,7 @@ export function BankConnections({ notify }: { notify: (msg: string, type?: "succ
                 {item.status === "OK" ? (
                   <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                    {item.lastSyncedAt ? `Synced ${new Date(item.lastSyncedAt).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" })}` : "Not synced yet"}
+                    {item.lastSyncedAt ? `Synced ${parseServerTime(item.lastSyncedAt).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" })}` : "Not synced yet"}
                   </p>
                 ) : (
                   <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">

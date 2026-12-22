@@ -119,8 +119,9 @@ function SubCard({
   const monthlyAmt = monthlyEquivalent(item);
   const [showGuide, setShowGuide] = useState(false);
   const guide = cancelGuideFor(item.merchant);
-  // Rent, utilities and the like aren't things to cancel
-  const cancellable = !isEssential(item.category, item.merchant);
+  // Rent and utilities aren't things to cancel, and neither are regular trips to a shop or cafe
+  const cancellable = item.isSubscription || guide.known ||
+    (!isEssential(item.category, item.merchant) && !/food|dining|grocer|restaurant|transport|gas|shopping/i.test(item.category ?? ""));
   const shortDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" });
 
   return (
@@ -329,7 +330,9 @@ export default function SubscriptionsView() {
   const nextRenewal = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const upcoming = summary.items
+    // Subscriptions if there are any: a weekly lunch spot isn't a "renewal"
+    const subs = summary.items.filter((i) => i.isSubscription);
+    const upcoming = (subs.length ? subs : summary.items)
       .map((i) => ({ ...i, days: daysUntil(i.nextExpected) }))
       .filter((i) => i.days >= 0)
       .sort((a, b) => a.days - b.days);

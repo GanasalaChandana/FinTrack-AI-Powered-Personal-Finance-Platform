@@ -105,7 +105,7 @@ export function SpendingInsightsCard({ transactions }: Props) {
         </div>
         {/* Navigation arrows */}
         <div className="flex items-center gap-1">
-          <button
+          <button aria-label="Previous insight"
             onClick={prev}
             className="p-2.5 sm:p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             disabled={insights.length <= 1}
@@ -115,7 +115,7 @@ export function SpendingInsightsCard({ transactions }: Props) {
           <span className="text-xs text-gray-400 w-10 text-center tabular-nums">
             {current + 1}/{insights.length}
           </span>
-          <button
+          <button aria-label="Next insight"
             onClick={next}
             className="p-2.5 sm:p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             disabled={insights.length <= 1}
@@ -162,9 +162,9 @@ export function SpendingInsightsCard({ transactions }: Props) {
       </div>
 
       {/* Dot navigation */}
-      <div className="flex items-center justify-center gap-1.5">
+      <div className="flex items-center justify-center">
         {insights.map((ins, i) => (
-          <button key={ins.id} onClick={() => setCurrent(i)}>
+          <button key={ins.id} onClick={() => setCurrent(i)} aria-label={`Insight ${i + 1}`} className="flex h-8 min-w-6 items-center justify-center px-1">
             <InsightDot sentiment={ins.sentiment} active={i === current} />
           </button>
         ))}

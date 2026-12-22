@@ -89,7 +89,7 @@ function generateNotifications(transactions: Transaction[]): SmartNotification[]
   notifs.push({
     id: mk("account-summary"), type: "INFO", read: false,
     title: "Account Summary Ready",
-    message: `You have ${transactions.length} transactions recorded. Income: ${fmt(totalIncome)} · Expenses: ${fmt(totalExpenses)}.`,
+    message: `You have ${transactions.length} transaction${transactions.length === 1 ? "" : "s"} recorded. Income: ${fmt(totalIncome)} · Expenses: ${fmt(totalExpenses)}.`,
     icon: Sparkles, tag: "Summary",
     createdAt: now,
   });
@@ -535,7 +535,7 @@ export default function NotificationsPage() {
                           </div>
 
                           {/* Actions — visible on hover */}
-                          <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1 flex-shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                             {!notif.read && (
                               <button onClick={() => markRead(notif.id)} title="Mark as read"
                                 className="p-2.5 sm:p-1.5 rounded-lg hover:bg-gray-100 transition">
@@ -554,7 +554,7 @@ export default function NotificationsPage() {
                         </p>
 
                         <div className="flex items-center gap-3 mt-2 flex-wrap">
-                          {notif.amount && (
+                          {!!notif.amount && (
                             <span className={`text-xs font-bold ${cfg.iconColor}`}>{fmt(notif.amount)}</span>
                           )}
                           {notif.category && (

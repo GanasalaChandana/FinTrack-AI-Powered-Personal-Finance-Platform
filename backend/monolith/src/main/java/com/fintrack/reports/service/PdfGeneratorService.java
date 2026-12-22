@@ -148,7 +148,7 @@ public class PdfGeneratorService {
         table.setSpacingBefore(8);
 
         // Header row
-        for (String h : new String[] { "Category", "Amount", "Budget", "% Used" }) {
+        for (String h : new String[] { "Category", "Amount", "Budget", "% of Spending" }) {
             PdfPCell hCell = new PdfPCell(new Phrase(h,
                     FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, BaseColor.WHITE)));
             hCell.setBackgroundColor(BRAND_BLUE);
@@ -162,12 +162,12 @@ public class PdfGeneratorService {
         for (Map<String, Object> cat : categories) {
             BaseColor rowBg = alternate ? LIGHT_GRAY : BaseColor.WHITE;
             double amount = toDouble(cat.get("amount"));
-            double budget = toDouble(cat.get("budget"));
-            boolean over = amount > budget;
+            double budget = toDouble(cat.get("periodBudget"));
+            boolean over = budget > 0 && amount > budget;
 
             addTableCell(table, String.valueOf(cat.getOrDefault("name", "")), rowBg, BaseColor.BLACK, false);
             addTableCell(table, String.format("$%.2f", amount), rowBg, BaseColor.BLACK, false);
-            addTableCell(table, String.format("$%.2f", budget), rowBg, BaseColor.BLACK, false);
+            addTableCell(table, budget > 0 ? String.format("$%.2f", budget) : "None", rowBg, BaseColor.BLACK, false);
             addTableCell(table, String.format("%.0f%%", toDouble(cat.get("percentage"))),
                     rowBg, over ? DANGER_RED : SUCCESS_GREEN, true);
 

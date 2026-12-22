@@ -9,7 +9,7 @@ import { Store, Search, TrendingUp, TrendingDown, Minus, X, BarChart3, DollarSig
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { isAuthenticated, transactionsAPI, type Transaction } from "@/lib/api";
 import { PageHeader, PageContent } from "@/components/layouts/PageHeader";
-import { userCurrency, currencySymbol, dateLocale } from "@/lib/userPrefs";
+import { userCurrency, currencySymbol, dateLocale, formatMoney } from "@/lib/userPrefs";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -17,7 +17,7 @@ const fmt = (v: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 2 }).format(v);
 
 const fmtShort = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: userCurrency(), minimumFractionDigits: 0 }).format(v);
+  formatMoney(v);
 
 type DayRange = 30 | 90 | 180 | 365 | 0;
 
@@ -177,7 +177,7 @@ function MerchantModal({
             <p className="text-2xl font-extrabold text-white">{fmtShort(merchant.total)}</p>
             <p className="text-white/70 text-xs">{merchant.count} transactions</p>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="ml-2 p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors flex-shrink-0"
           >

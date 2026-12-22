@@ -1,5 +1,6 @@
 // services/reports.service.ts
 
+import { parseDay } from "@/lib/dates";
 import { apiRequest, transactionsAPI, type Transaction } from "@/lib/api";
 import { escapeHtml } from "@/lib/exportTransactions";
 import { userCurrency } from "@/lib/userPrefs";
@@ -25,7 +26,8 @@ export interface MonthlyReportData {
 export interface CategoryBreakdown {
   name: string;
   amount: number;
-  budget: number;
+  budget: number;        // per month
+  periodBudget?: number; // for the whole period
   percentage: number;
   color: string;
 }
@@ -100,6 +102,7 @@ function parseDate(raw: unknown): Date | null {
   if (!raw) return null;
   if (typeof raw === "number") return new Date(raw);
   if (typeof raw === "string") {
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return parseDay(raw);
     const d = new Date(raw);
     if (!isNaN(d.getTime())) return d;
     // Try DD-MM-YYYY or DD/MM/YYYY
@@ -337,11 +340,6 @@ export function computeReportsData(allTxns: Transaction[], range: ReportsRange):
     );
   }
 
-  const overBudget = categoryBreakdown.filter((c) => c.amount > c.budget);
-  if (overBudget.length > 0) {
-    insights.push(`You exceeded your budget in: ${overBudget.map((c) => c.name).join(", ")}.`);
-  }
-
   if (topExpenses.length > 0) {
     insights.push(`Largest expense: ${topExpenses[0].vendor} at ${_fmt(topExpenses[0].amount)}.`);
   }
@@ -452,7 +450,7 @@ class ReportsService {
     const data  = computeReportsData(txns, dateRange);
 
     const rows = txns
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .sort((a, b) => parseDay(b.date).getTime() - parseDay(a.date).getTime())
       .slice(0, 200)
       .map((t, i) => {
         const bg    = i % 2 === 0 ? "#ffffff" : "#f9fafb";

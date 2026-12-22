@@ -3,15 +3,18 @@
 // HealthScoreWidget — compact dashboard card showing Financial Health Score
 // Pulls score from healthScore utility and links to /health for full breakdown.
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Activity } from "lucide-react";
 import { calculateFinancialHealthScore } from "@/lib/utils/healthScore";
-import { Transaction, Budget } from "@/lib/api";
+import { buildHealthData, loadManualMoney } from "@/lib/healthData";
+import { EMPTY_LINKED, fetchLinkedNetWorth } from "@/lib/netWorth";
+import type { Transaction, Budget, Goal } from "@/lib/api";
 
 interface Props {
   transactions: Transaction[];
   budgets: Budget[];
+  goals: Goal[];
 }
 
 function gradeColor(grade: string) {
@@ -32,32 +35,13 @@ function scoreLabel(score: number) {
   return "At Risk";
 }
 
-export function HealthScoreWidget({ transactions, budgets }: Props) {
-  const result = useMemo(() => {
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
-
-    const income   = transactions.filter(t => ["income","INCOME"].includes(t.type ?? ""));
-    const expenses = transactions.filter(t => !["income","INCOME"].includes(t.type ?? ""));
-
-    const monthlyIncome   = income.filter(t => t.date >= monthStart).reduce((s, t) => s + Math.abs(t.amount), 0);
-    const monthlyExpenses = expenses.filter(t => t.date >= monthStart).reduce((s, t) => s + Math.abs(t.amount), 0);
-    const totalSavings    = income.reduce((s, t) => s + Math.abs(t.amount), 0)
-                          - expenses.reduce((s, t) => s + Math.abs(t.amount), 0);
-    const monthlyBudget   = budgets.reduce((s, b) => s + (b.budget || 0), 0);
-
-    return calculateFinancialHealthScore({
-      monthlyIncome,
-      monthlyExpenses,
-      totalSavings: Math.max(totalSavings, 0),
-      totalDebt: 0,
-      emergencyFund: Math.max(totalSavings, 0),
-      monthlyBudget,
-      actualSpending: monthlyExpenses,
-      onTimePayments: 1,
-      totalPayments: 1,
-    });
-  }, [transactions, budgets]);
+export function HealthScoreWidget({ transactions, budgets, goals }: Props) {
+  const [linked, setLinked] = useState(EMPTY_LINKED);
+  useEffect(() => { void fetchLinkedNetWorth().then(setLinked); }, []);
+  const result = useMemo(
+    () => calculateFinancialHealthScore(buildHealthData(transactions, budgets, goals, loadManualMoney(), linked)),
+    [transactions, budgets, goals, linked],
+  );
 
   const { text, ring } = gradeColor(result.grade);
   // Arc progress (circumference of r=32 circle = 201)
@@ -120,7 +104,7 @@ export function HealthScoreWidget({ transactions, budgets }: Props) {
 
       {/* Mini component bars */}
       <div className="flex flex-col gap-1.5">
-        {(Object.entries(result.components) as [string, { percentage: number; status: string }][]).map(([key, comp]) => {
+        {(Object.entries(result.components) as [string, { percentage: number; status: string; maxScore: number }][]).filter(([key, c]) => key !== "paymentHistory" || c.maxScore > 0).map(([key, comp]) => {
           const label = key === "savingsRate"    ? "Savings Rate"
                       : key === "debtToIncome"   ? "Debt Ratio"
                       : key === "emergencyFund"  ? "Emergency Fund"

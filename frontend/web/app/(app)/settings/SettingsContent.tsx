@@ -1,5 +1,7 @@
 'use client';
 
+import { useThemePreference } from "@/lib/hooks/useThemePreference";
+import { localISO } from "@/lib/dates";
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { type LucideIcon, Home, Landmark, User, Lock, Globe, Tag, Download, Trash2, Save, Eye, EyeOff, Shield, Loader2, CheckCircle, Bell, Sun, Moon, Monitor, FileJson, FileSpreadsheet, AlertCircle } from 'lucide-react';
@@ -32,7 +34,6 @@ interface Preferences {
   currency: string;
   dateFormat: 'MM/DD/YYYY' | 'DD/MM/YYYY' | 'YYYY-MM-DD';
   language: string;
-  theme: 'light' | 'dark' | 'system';
 }
 
 interface NotificationPrefs {
@@ -193,22 +194,19 @@ export default function SettingsContent() {
   };
 
   /* ── Preferences ────────────────────────────────────────────── */
+  // The same setting as the menu's theme button, applied and remembered as soon as it's picked
+  const { theme, setTheme } = useThemePreference();
   const [prefs, setPrefs] = useState<Preferences>(() => {
     try { return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'); } catch { return {}; }
   });
   const mergedPrefs: Preferences = Object.assign(
-    { currency: userCurrency(), dateFormat: 'MM/DD/YYYY' as const, language: 'en', theme: 'system' as const },
+    { currency: userCurrency(), dateFormat: 'MM/DD/YYYY' as const, language: 'en' },
     prefs
   );
 
   const handlePrefsSave = () => {
     try { setSynced(PREFS_KEY, JSON.stringify(mergedPrefs)); } catch { }
     syncCurrency(mergedPrefs.currency);
-    // Apply theme immediately
-    const root = document.documentElement;
-    if (mergedPrefs.theme === 'dark')  { root.classList.add('dark'); root.classList.remove('light'); }
-    else if (mergedPrefs.theme === 'light') { root.classList.remove('dark'); root.classList.add('light'); }
-    else { root.classList.remove('dark', 'light'); } // let OS decide
     showToast('Preferences saved!');
   };
 
@@ -311,7 +309,7 @@ export default function SettingsContent() {
         const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = `fintrack-export-${new Date().toISOString().split('T')[0]}.json`;
+        a.href = url; a.download = `fintrack-export-${localISO()}.json`;
         a.click(); URL.revokeObjectURL(url);
       } else {
         // CSV export
@@ -328,7 +326,7 @@ export default function SettingsContent() {
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = `fintrack-export-${new Date().toISOString().split('T')[0]}.csv`;
+        a.href = url; a.download = `fintrack-export-${localISO()}.csv`;
         a.click(); URL.revokeObjectURL(url);
       }
 
@@ -405,7 +403,7 @@ export default function SettingsContent() {
               {TABS.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
           </div>
-          <div className="hidden sm:flex overflow-x-auto px-2 scrollbar-hide">
+          <div className="hidden sm:flex flex-wrap px-2">
             {TABS.map(({ key, label, Icon }) => (
               <button key={key} onClick={() => goTab(key)}
                 className={`flex items-center gap-1.5 px-4 py-3.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-all flex-shrink-0 ${
@@ -488,7 +486,7 @@ export default function SettingsContent() {
                   <input type={show ? 'text' : 'password'} className={`${inputCls} pr-10`}
                     value={pwData[field]}
                     onChange={(e) => setPwData({ ...pwData, [field]: e.target.value })} />
-                  <button type="button" onClick={toggle}
+                  <button aria-label={show ? "Hide password" : "Show password"} type="button" onClick={toggle}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                     {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -529,9 +527,9 @@ export default function SettingsContent() {
                   { val: 'dark',   label: 'Dark',   Icon: Moon    },
                   { val: 'system', label: 'System', Icon: Monitor },
                 ] as const).map(({ val, label, Icon }) => (
-                  <button key={val} onClick={() => setPrefs({ ...mergedPrefs, theme: val })}
+                  <button key={val} onClick={() => setTheme(val)} aria-pressed={theme === val}
                     className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                      mergedPrefs.theme === val
+                      theme === val
                         ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
                         : 'border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-500'
                     }`}>
@@ -646,7 +644,7 @@ export default function SettingsContent() {
                 </div>
 
                 {/* Toggle switch */}
-                <button
+                <button aria-label={label}
                   onClick={() => toggleNotif(key)}
                   className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
                     notifs[key] ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-600'
@@ -754,9 +752,9 @@ export default function SettingsContent() {
                         <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{c.name}</span>
                       </div>
                       <div className="flex gap-1">
-                        <button onClick={() => setEditingCat(c)}
+                        <button aria-label={`Edit ${c.name}`} onClick={() => setEditingCat(c)}
                           className="p-1.5 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg"><Tag className="w-4 h-4" /></button>
-                        <button onClick={() => handleDeleteCategory(c.id)}
+                        <button aria-label={`Delete ${c.name}`} onClick={() => handleDeleteCategory(c.id)}
                           className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg"><Trash2 className="w-4 h-4" /></button>
                       </div>
                     </div>
@@ -764,8 +762,12 @@ export default function SettingsContent() {
                 </div>
               )}
             </div>
+          </div>
+        )}
 
-            {/* Data & Privacy */}
+        {/* Data & Privacy, below two-factor sign-in on the Security tab */}
+        {activeTab === 'security' && (
+          <div>
             <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 space-y-4">
               <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Data & Privacy</h3>
 

@@ -1,6 +1,7 @@
 // lib/utils/pdfExport.ts — Client-side PDF report generation (jsPDF + autoTable)
 // Runs entirely in the browser — no backend required.
 
+import { parseDay } from "@/lib/dates";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { userCurrency, dateLocale } from "@/lib/userPrefs";
@@ -261,7 +262,7 @@ export function exportMonthlyReport(
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(199, 210, 254);
-  doc.text(`${transactions.length} transactions · ${reportPeriod}`, PW - 14, 9, { align: "right" });
+  doc.text(`${transactions.length} transaction${transactions.length === 1 ? "" : "s"} · ${reportPeriod}`, PW - 14, 9, { align: "right" });
 
   const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -269,7 +270,7 @@ export function exportMonthlyReport(
     startY: 20,
     head: [["Date", "Merchant / Description", "Category", "Type", "Amount"]],
     body: sorted.map(t => [
-      t.date ? new Date(t.date).toLocaleDateString(dateLocale(), { month: "short", day: "2-digit" }) : "—",
+      t.date ? parseDay(t.date).toLocaleDateString(dateLocale(), { month: "short", day: "2-digit", year: "numeric" }) : "—",
       t.merchant || t.description || "—",
       t.category || "Other",
       isIncome(t) ? "Income" : "Expense",

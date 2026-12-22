@@ -4,19 +4,18 @@
 // average daily spend. Unique among dashboard cards: no other card surfaces
 // today-specific data.
 
+import { parseDay } from "@/lib/dates";
 import { useMemo } from "react";
 import { Sun, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { Transaction } from "@/lib/api";
-import { userCurrency, dateLocale } from "@/lib/userPrefs";
+import { dateLocale, formatMoney } from "@/lib/userPrefs";
 
 interface Props {
   transactions: Transaction[];
 }
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency", currency: userCurrency(), minimumFractionDigits: 0,
-  }).format(v);
+  formatMoney(v);
 
 function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -53,7 +52,7 @@ export function DailySpendCard({ transactions }: Props) {
 
     // Last 7 transactions today
     const recentToday = [...todayTxns]
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .sort((a, b) => parseDay(b.date).getTime() - parseDay(a.date).getTime())
       .slice(0, 4);
 
     return { todayTotal, todayCount, dailyAvg, vsAvg, recentToday };

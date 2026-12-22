@@ -2,6 +2,7 @@
 // Pure JS budget forecasting — no API calls needed
 
 import { Transaction, Budget } from "@/lib/api";
+import { localISO } from "@/lib/dates";
 
 export interface CategoryForecast {
   category: string;
@@ -24,6 +25,27 @@ export interface MonthForecast {
   surplus: number; // positive = under budget, negative = over budget
   categories: CategoryForecast[];
   categoriesAtRisk: CategoryForecast[];
+}
+
+/**
+ * What the user usually spends between today's date and the end of the month: the average
+ * of up to three earlier months. Null when there's no earlier month to go by.
+ * (Multiplying the daily average instead counts rent paid on the 1st as if it were paid
+ * again every few days.)
+ */
+export function usualRestOfMonth(transactions: Transaction[], now = new Date(), category?: string): number | null {
+  const day = now.getDate();
+  const expenses = transactions.filter((t) => String(t.type).toLowerCase() === "expense" && t.date);
+  const earliest = expenses.reduce((m, t) => (t.date < m ? t.date : m), "9999");
+  const rests: number[] = [];
+  for (let i = 1; i <= 3; i++) {
+    const key = localISO(new Date(now.getFullYear(), now.getMonth() - i, 1)).slice(0, 7);
+    if (earliest.slice(0, 10) > `${key}-${String(day).padStart(2, "0")}`) break; // history starts after this point
+    rests.push(expenses
+      .filter((t) => t.date.startsWith(key) && Number(t.date.slice(8, 10)) > day && (category === undefined || t.category === category))
+      .reduce((s, t) => s + Math.abs(t.amount), 0));
+  }
+  return rests.length ? rests.reduce((a, b) => a + b, 0) / rests.length : null;
 }
 
 export function forecastCurrentMonth(
@@ -52,7 +74,8 @@ export function forecastCurrentMonth(
 
   // Daily burn rate & projected total
   const dailyBurnRate = totalSpent / daysElapsed;
-  const projectedTotal = dailyBurnRate * daysInMonth;
+  const rest = usualRestOfMonth(transactions, now);
+  const projectedTotal = rest === null ? dailyBurnRate * daysInMonth : totalSpent + rest;
 
   // Budget total
   const budgetTotal = budgets.reduce((sum, b) => sum + (b.budget || 0), 0);
@@ -69,8 +92,8 @@ export function forecastCurrentMonth(
     .map((b) => {
       const cat = b.category;
       const spent = spentByCategory[cat] || 0;
-      const dailyCatBurn = spent / daysElapsed;
-      const projected = dailyCatBurn * daysInMonth;
+      const catRest = usualRestOfMonth(transactions, now, cat);
+      const projected = catRest === null ? (spent / daysElapsed) * daysInMonth : spent + catRest;
       const budget = b.budget;
       const percentageUsed = budget > 0 ? (projected / budget) * 100 : 0;
 

@@ -178,7 +178,7 @@ public class DemoService {
 
             // ── Anomaly: unusually high restaurant bill in month -1 ────────
             if (monthOffset == 1 && lastDay >= 20) {
-                txns.add(tx(userId, "Valentine's Dinner",  320, "EXPENSE", "Gordon Ramsay Hell's Kitchen", "Food & Dining", base.withDayOfMonth(20)));
+                txns.add(tx(userId, "Anniversary Dinner",  320, "EXPENSE", "Gordon Ramsay Hell's Kitchen", "Food & Dining", base.withDayOfMonth(20)));
             }
 
             // ── Freelance bonus in month -2 ────────────────────────────────

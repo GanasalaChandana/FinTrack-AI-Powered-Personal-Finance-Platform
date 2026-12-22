@@ -409,7 +409,7 @@ export default function Navigation() {
 
         {/* close btn (mobile overlay) */}
         {onClose && (
-          <button onClick={onClose} className="ml-auto p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg">
+          <button aria-label="Close menu" onClick={onClose} className="ml-auto p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg">
             <X className="w-4 h-4" />
           </button>
         )}
@@ -586,10 +586,10 @@ export default function Navigation() {
         </Link>
 
         <div className="ml-auto flex items-center gap-1">
-          <button onClick={() => setIsPaletteOpen(true)} className="p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
+          <button aria-label="Search" onClick={() => setIsPaletteOpen(true)} className="p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
             <Search className="w-4 h-4" />
           </button>
-          <button onClick={cycleTheme} className="p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
+          <button aria-label="Change theme" onClick={cycleTheme} className="p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
             <ThemeIcon className="w-4 h-4" />
           </button>
         </div>

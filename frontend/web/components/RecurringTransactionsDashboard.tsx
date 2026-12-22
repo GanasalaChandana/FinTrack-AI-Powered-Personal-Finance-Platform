@@ -1,5 +1,6 @@
 "use client";
 
+import { localISO, parseDay } from "@/lib/dates";
 import { useState, useEffect, useMemo } from "react";
 import {
   RefreshCw, Calendar, DollarSign, TrendingUp, Check,
@@ -55,8 +56,7 @@ function toMonthly(amount: number, frequency: string): number {
 
 /** Days until next expected date (negative = overdue) */
 function daysUntil(dateStr: string): number {
-  const diff = new Date(dateStr).getTime() - Date.now();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  return Math.round((parseDay(dateStr).getTime() - parseDay(localISO()).getTime()) / 86_400_000);
 }
 
 function NextDateBadge({ dateStr }: { dateStr: string }) {
@@ -420,7 +420,7 @@ export function RecurringTransactionsDashboard({
                   </button>
 
                   {onDeleteRecurring && (
-                    <button
+                    <button aria-label="Delete"
                       onClick={() => onDeleteRecurring(item.id)}
                       className="p-2 rounded-xl border-2 border-gray-100 text-gray-300 hover:text-red-400 hover:border-red-100 hover:bg-red-50 transition-all ml-auto">
                       <Trash2 className="w-3.5 h-3.5" />
@@ -459,7 +459,7 @@ export function RecurringTransactionsDashboard({
                           <div className="flex items-center gap-2.5">
                             <Clock className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                             <span className="text-gray-600">
-                              {new Date(txn.date).toLocaleDateString(dateLocale(), {
+                              {parseDay(txn.date).toLocaleDateString(dateLocale(), {
                                 month: "short", day: "numeric", year: "numeric",
                               })}
                             </span>

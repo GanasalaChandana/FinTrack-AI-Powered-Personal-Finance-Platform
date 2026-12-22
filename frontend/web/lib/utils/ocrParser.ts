@@ -1,4 +1,5 @@
 // lib/utils/ocrParser.ts
+import { localISO } from "@/lib/dates";
 import Tesseract from 'tesseract.js';
 
 export interface ParsedReceipt {
@@ -227,7 +228,7 @@ function extractDate(text: string): string {
       return normalizeDate(match[1]);
     }
   }
-  return new Date().toISOString().split('T')[0];
+  return localISO();
 }
 
 /** Convert any extracted date string to YYYY-MM-DD for the backend */
@@ -248,11 +249,11 @@ function normalizeDate(raw: string): string {
     }
     // Try parsing as a natural date string (e.g. "April 5, 2026")
     const d = new Date(raw);
-    if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+    if (!isNaN(d.getTime())) return localISO(d);
   } catch {
     // fall through
   }
-  return new Date().toISOString().split('T')[0];
+  return localISO();
 }
 
 function extractTotal(lines: string[]): number {
@@ -363,7 +364,7 @@ function calculateConfidence(
   }
 
   // Valid date: +20%
-  if (date && date !== new Date().toISOString().split('T')[0]) {
+  if (date && date !== localISO()) {
     confidence += 0.2;
   }
 

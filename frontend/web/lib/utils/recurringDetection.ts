@@ -1,7 +1,9 @@
 // lib/utils/recurringDetection.ts
 // Pure JS recurring transaction detection — no API calls needed
 
+import { localISO, parseDay } from "@/lib/dates";
 import { Transaction } from "@/lib/api";
+import { isEssential } from "./recurringDetector";
 
 export interface RecurringTransaction {
   merchant: string;
@@ -63,9 +65,9 @@ function daysBetween(a: string, b: string): number {
 }
 
 function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr);
+  const d = parseDay(dateStr);
   d.setDate(d.getDate() + days);
-  return d.toISOString().split("T")[0];
+  return localISO(d);
 }
 
 function detectFrequency(
@@ -156,7 +158,7 @@ export function detectRecurring(transactions: Transaction[]): RecurringSummary {
       nextExpected: addDays(lastDate, freqResult.avgDays),
       occurrences: txs.length,
       transactionIds: txs.map((t) => t.id!).filter(Boolean),
-      isSubscription: isSubscription(merchant, txs[0]?.description || ""),
+      isSubscription: isSubscription(merchant, txs[0]?.description || "") && !isEssential(txs[0]?.category, merchant),
     });
   }
 

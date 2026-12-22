@@ -6,10 +6,11 @@
 // The user can select/deselect categories, adjust the suggested amounts,
 // then click "Create Budgets" to save them all at once.
 
+import { localISO } from "@/lib/dates";
 import { useState, useMemo } from "react";
 import { X, Sparkles, TrendingUp, Check, Loader2, Info } from "lucide-react";
 import type { Transaction } from "@/lib/api";
-import { userCurrency, currencySymbol } from "@/lib/userPrefs";
+import { currencySymbol, formatMoney } from "@/lib/userPrefs";
 
 // ── Per-category visual metadata ─────────────────────────────────────────────
 
@@ -56,9 +57,7 @@ interface Props {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency", currency: userCurrency(), minimumFractionDigits: 0,
-  }).format(v);
+  formatMoney(v);
 
 // ── Main component ────────────────────────────────────────────────────────────
 
@@ -111,6 +110,9 @@ export function SmartBudgetSuggestionsModal({
       .sort((a, b) => b.avgMonthly - a.avgMonthly)          // highest spend first
       .slice(0, 10);
   }, [transactions, existingCategories]);
+
+  const thisMonth = localISO().slice(0, 7);
+  const hasHistory = transactions.some((t) => String(t.type).toLowerCase() === "expense" && (t.date ?? "") < thisMonth);
 
   // ── Local state ───────────────────────────────────────────────────────────
   const [selected, setSelected] = useState<Set<string>>(
@@ -171,7 +173,7 @@ export function SmartBudgetSuggestionsModal({
               <p className="text-xs text-indigo-200">Based on your last 3 months of spending</p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="text-white/60 hover:text-white transition-colors"
           >
@@ -182,10 +184,12 @@ export function SmartBudgetSuggestionsModal({
         {/* ── Empty state ── */}
         {suggestions.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-center gap-3">
-            <span className="text-5xl">🎉</span>
-            <p className="font-bold text-gray-700 dark:text-gray-200">All categories budgeted!</p>
+            <span className="text-5xl">{hasHistory ? "🎉" : "🌱"}</span>
+            <p className="font-bold text-gray-700 dark:text-gray-200">{hasHistory ? "All categories budgeted!" : "Not enough history yet"}</p>
             <p className="text-sm text-gray-400 dark:text-gray-500 max-w-xs">
-              You already have budgets for every spending category we detected.
+              {hasHistory
+                ? "You already have budgets for every spending category we detected."
+                : "Suggestions come from your last three full months of spending. Import a bank statement or check back next month."}
             </p>
             <button
               onClick={onClose}

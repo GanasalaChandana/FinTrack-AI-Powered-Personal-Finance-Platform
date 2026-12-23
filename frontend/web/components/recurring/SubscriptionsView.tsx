@@ -6,16 +6,14 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw, AlertTriangle, Clock, TrendingUp, Search, Loader2, DollarSign, Calendar, BarChart3 } from "lucide-react";
-import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
-} from "recharts";
+import { NamedBars } from "@/components/charts/NamedBars";
 import { isAuthenticated, transactionsAPI, type Transaction } from "@/lib/api";
 import { detectRecurring, type RecurringTransaction } from "@/lib/utils/recurringDetection";
 import { PageHeader, PageContent } from "@/components/layouts/PageHeader";
 import { setSynced } from "@/lib/userData";
 import { isEssential } from "@/lib/utils/recurringDetector";
 import { CANCELLED_KEY, cancelGuideFor, chargedAfterCancel, isCancelled, loadCancelled, monthlySaved, type CancelledSub } from "@/lib/cancelGuides";
-import { userCurrency, currencySymbol, dateLocale } from "@/lib/userPrefs";
+import { userCurrency, dateLocale } from "@/lib/userPrefs";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -322,7 +320,7 @@ export default function SubscriptionsView() {
       .filter((i) => i.isSubscription)
       .sort((a, b) => monthlyEquivalent(b) - monthlyEquivalent(a))
       .slice(0, 8)
-      .map((i) => ({ name: i.merchant.slice(0, 12), monthly: parseFloat(monthlyEquivalent(i).toFixed(2)) }))
+      .map((i) => ({ name: i.merchant, value: monthlyEquivalent(i) }))
   , [summary.items]);
 
   const yearlyProjected = summary.totalMonthlyCommitment * 12;
@@ -446,21 +444,7 @@ export default function SubscriptionsView() {
                     <p className="text-xs text-gray-400 dark:text-gray-500">Top services by monthly equivalent cost</p>
                   </div>
                 </div>
-                <ResponsiveContainer width="100%" height={180}>
-                  <BarChart data={chartData} barCategoryGap="30%" margin={{ top: 4, right: 0, bottom: 0, left: -20 }}>
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} tickFormatter={(v) => `${currencySymbol()}${v}`} />
-                    <Tooltip
-                      formatter={(v: number) => [fmt(v), "Monthly"]}
-                      contentStyle={{ borderRadius: 12, border: "1px solid #e5e7eb", fontSize: 12 }}
-                    />
-                    <Bar dataKey="monthly" radius={[6, 6, 0, 0]}>
-                      {chartData.map((_, i) => (
-                        <Cell key={i} fill={i === 0 ? "#6366f1" : i === 1 ? "#8b5cf6" : "#c7d2fe"} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                <NamedBars rows={chartData} format={fmt} />
               </div>
             )}
 

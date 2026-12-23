@@ -6,7 +6,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Store, Search, TrendingUp, TrendingDown, Minus, X, BarChart3, DollarSign, ShoppingBag, Loader2, ArrowUpDown } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { NamedBars } from "@/components/charts/NamedBars";
 import { isAuthenticated, transactionsAPI, type Transaction } from "@/lib/api";
 import { PageHeader, PageContent } from "@/components/layouts/PageHeader";
 import { userCurrency, currencySymbol, dateLocale, formatMoney } from "@/lib/userPrefs";
@@ -161,41 +162,41 @@ function MerchantModal({
       >
         {/* Header */}
         <div
-          className="px-6 py-5 flex items-center gap-4"
+          className="px-4 sm:px-6 py-5 flex items-center gap-3 sm:gap-4"
           style={{ background: `linear-gradient(135deg, ${avatarColor(merchant.name)}, ${avatarColor(merchant.name)}cc)` }}
         >
-          <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
+          <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-white/20 items-center justify-center flex-shrink-0">
             <span className="text-white font-extrabold text-xl">
               {merchant.name[0].toUpperCase()}
             </span>
           </div>
           <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-bold text-white truncate">{merchant.name}</h2>
+            <h2 className="text-base sm:text-lg font-bold text-white break-words">{merchant.name}</h2>
             <p className="text-white/70 text-xs mt-0.5">{merchant.category}</p>
           </div>
           <div className="text-right flex-shrink-0">
-            <p className="text-2xl font-extrabold text-white">{fmtShort(merchant.total)}</p>
-            <p className="text-white/70 text-xs">{merchant.count} transactions</p>
+            <p className="text-xl sm:text-2xl font-extrabold text-white">{fmtShort(merchant.total)}</p>
+            <p className="text-white/70 text-xs">{merchant.count} transaction{merchant.count === 1 ? "" : "s"}</p>
           </div>
           <button aria-label="Close"
             onClick={onClose}
-            className="ml-2 p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors flex-shrink-0"
+            className="sm:ml-2 p-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors flex-shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-6 flex flex-col gap-5">
+        <div className="overflow-y-auto flex-1 p-4 sm:p-6 flex flex-col gap-5">
           {/* Stats row */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {[
               { label: "Total Spent",  value: fmt(merchant.total) },
               { label: "Avg / Visit",  value: fmt(merchant.avg) },
               { label: "Visits",       value: String(merchant.count) },
             ].map(({ label, value }) => (
-              <div key={label} className="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 text-center">
-                <p className="text-xs text-gray-400 dark:text-gray-500 uppercase tracking-wider">{label}</p>
-                <p className="text-lg font-extrabold text-gray-900 dark:text-gray-100 mt-0.5">{value}</p>
+              <div key={label} className="min-w-0 bg-gray-50 dark:bg-gray-700 rounded-xl px-1.5 py-3 sm:p-3 text-center">
+                <p className="text-[10px] sm:text-xs text-gray-400 dark:text-gray-500 uppercase sm:tracking-wider">{label}</p>
+                <p className="text-sm sm:text-lg font-extrabold text-gray-900 dark:text-gray-100 mt-0.5 break-words">{value}</p>
               </div>
             ))}
           </div>
@@ -302,11 +303,7 @@ export default function MerchantsView() {
 
   // Top-10 for bar chart
   const chartData = useMemo(() =>
-    stats.slice(0, 10).map((m) => ({
-      name: m.name.slice(0, 14),
-      total: m.total,
-      fullName: m.name,
-    }))
+    stats.slice(0, 10).map((m) => ({ name: m.name, value: m.total }))
   , [stats]);
 
   const totalSpend    = useMemo(() => stats.reduce((s, m) => s + m.total, 0), [stats]);
@@ -360,7 +357,7 @@ export default function MerchantsView() {
               },
               {
                 label: "Top Merchant",
-                value: topMerchant?.name.slice(0, 14) ?? "—",
+                value: topMerchant?.name ?? "—",
                 sub: topMerchant ? fmtShort(topMerchant.total) + " total" : "No data",
                 icon: TrendingUp,
                 color: "bg-emerald-50 dark:bg-emerald-900/30",
@@ -373,7 +370,7 @@ export default function MerchantsView() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{label}</p>
-                  <p className={`text-lg sm:text-xl font-extrabold break-words sm:truncate ${text}`}>{value}</p>
+                  <p className={`text-lg sm:text-xl font-extrabold break-words ${text}`}>{value}</p>
                   <p className="text-[10px] text-gray-400 dark:text-gray-500 sm:truncate">{sub}</p>
                 </div>
               </div>
@@ -399,7 +396,7 @@ export default function MerchantsView() {
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Top Merchants by Spend</h3>
-                      <p className="text-xs text-gray-400 dark:text-gray-500">Click a bar to drill down</p>
+                      <p className="text-xs text-gray-400 dark:text-gray-500">Pick a merchant to see its details</p>
                     </div>
                   </div>
                   {/* Time period selector */}
@@ -419,35 +416,11 @@ export default function MerchantsView() {
                     ))}
                   </div>
                 </div>
-                <ResponsiveContainer width="100%" height={200}>
-                  <BarChart
-                    data={chartData}
-                    barCategoryGap="28%"
-                    margin={{ top: 4, right: 0, bottom: 0, left: -15 }}
-                    onClick={(data) => {
-                      if (!data?.activePayload?.[0]) return;
-                      const name = data.activePayload[0].payload.fullName;
-                      const found = stats.find((m) => m.name === name);
-                      if (found) setSelectedMerchant(found);
-                    }}
-                  >
-                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} tickFormatter={(v) => `${currencySymbol()}${v}`} />
-                    <Tooltip
-                      formatter={(v: number) => [fmt(v), "Total Spent"]}
-                      contentStyle={{ borderRadius: 12, border: "1px solid #e5e7eb", fontSize: 12 }}
-                      cursor={{ fill: "rgba(99,102,241,0.06)" }}
-                    />
-                    <Bar dataKey="total" radius={[6, 6, 0, 0]} style={{ cursor: "pointer" }}>
-                      {chartData.map((entry, i) => (
-                        <Cell
-                          key={i}
-                          fill={i === 0 ? "#6366f1" : i <= 2 ? "#8b5cf6" : "#c7d2fe"}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                <NamedBars
+                  rows={chartData}
+                  format={fmt}
+                  onSelect={(name) => setSelectedMerchant(stats.find((m) => m.name === name) ?? null)}
+                />
               </div>
 
               {/* ── Search + sort controls ── */}

@@ -2111,7 +2111,8 @@ const EnhancedFinancialReports: React.FC = () => {
     <>
       <style>{`
         @keyframes fadeIn { from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)} }
-        .tab-content { animation: fadeIn 0.3s ease both; }
+        /* backwards, not both: a transform left on after the fade would trap pop-ups inside the tab */
+        .tab-content { animation: fadeIn 0.3s ease backwards; }
       `}</style>
 
       <div className="min-h-screen bg-slate-50 dark:bg-gray-900">

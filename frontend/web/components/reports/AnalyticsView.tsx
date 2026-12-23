@@ -8,6 +8,7 @@ import {
   BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Cell, Legend,
 } from "recharts";
+import { NamedBars } from "@/components/charts/NamedBars";
 import { BarChart3, TrendingUp, ShoppingBag, Calendar, DollarSign, Loader2, ArrowUpRight, Trophy, Search } from "lucide-react";
 import { transactionsAPI, type Transaction } from "@/lib/api";
 import { currencySymbol, dateLocale, formatMoney } from "@/lib/userPrefs";
@@ -469,9 +470,9 @@ export default function AnalyticsView() {
             { label: "Largest Purchase", value: fmt(stats.largest),  icon: ShoppingBag, color: "from-purple-500 to-purple-600" },
           ].map(({ label, value, icon: Icon, color, sub, subColor }) => (
             <div key={label} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-4">
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between gap-2 mb-2">
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</span>
-                <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${color} flex items-center justify-center`}>
+                <div className={`w-7 h-7 flex-shrink-0 rounded-lg bg-gradient-to-br ${color} flex items-center justify-center`}>
                   <Icon className="w-3.5 h-3.5 text-white" />
                 </div>
               </div>
@@ -493,22 +494,7 @@ export default function AnalyticsView() {
               </div>
               <ShoppingBag className="w-5 h-5 text-indigo-500" />
             </div>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={topMerchants} layout="vertical" margin={{ left: 0, right: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" horizontal={false} />
-                <XAxis type="number" tickFormatter={(v) => `${currencySymbol()}${v >= 1000 ? (v / 1000).toFixed(1) + "k" : v}`}
-                  tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "#6b7280" }}
-                  tickFormatter={(v: string) => (v.length > 16 ? `${v.slice(0, 15)}…` : v)}
-                  axisLine={false} tickLine={false} />
-                <Tooltip content={<CurrencyTooltip />} />
-                <Bar dataKey="total" name="Total Spent" radius={[0, 6, 6, 0]}>
-                  {topMerchants.map((_, i) => (
-                    <Cell key={i} fill={COLOR_PALETTE[i % COLOR_PALETTE.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <NamedBars rows={topMerchants.map((m) => ({ name: m.name, value: m.total }))} format={fmt} />
           </div>
 
           {/* Day of Week */}
@@ -602,7 +588,7 @@ export default function AnalyticsView() {
               const pct = stats.txCount > 0 ? Math.round((bucket.count / stats.txCount) * 100) : 0;
               return (
                 <div key={bucket.label} className="rounded-xl p-4 border border-gray-100 dark:border-gray-700" style={{ borderLeftWidth: 4, borderLeftColor: bucket.color }}>
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-sm font-bold text-gray-800 dark:text-gray-100">{bucket.label}</span>
                     <span className="text-xs font-semibold px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: bucket.color }}>
                       {pct}%

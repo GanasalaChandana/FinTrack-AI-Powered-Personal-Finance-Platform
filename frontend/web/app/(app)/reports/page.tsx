@@ -31,6 +31,8 @@ import { userCurrency, currencySymbol } from "@/lib/userPrefs";
 import { categoryTrends } from "@/lib/utils/categoryTrends";
 import AnalyticsView from "@/components/reports/AnalyticsView";
 import MerchantsView from "@/components/reports/MerchantsView";
+import { NamedBars } from "@/components/charts/NamedBars";
+import { cashFlowRows } from "@/lib/utils/cashFlow";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -724,52 +726,14 @@ const EnhancedFinancialReports: React.FC = () => {
         {hasCategoryData && summary.totalExpenses > 0 && (() => {
           const grossIncome = summary.totalExpenses + summary.netSavings;
           if (grossIncome <= 0) return null;
-          let running = grossIncome;
-          const bars: { name: string; base: number; value: number; colorType: string }[] = [
-            { name: "Income", base: 0, value: grossIncome, colorType: "income" },
-          ];
-          const topCats = categoryBreakdown.slice(0, 5);
-          topCats.forEach((cat: CategoryBreakdown) => {
-            const amt = Math.min(cat.amount, running);
-            bars.push({ name: cat.name.length > 9 ? cat.name.slice(0, 8) + "…" : cat.name, base: running - amt, value: amt, colorType: "expense" });
-            running -= amt;
-          });
-          const otherTotal = summary.totalExpenses - topCats.reduce((s: number, c: CategoryBreakdown) => s + c.amount, 0);
-          if (otherTotal > 1) {
-            const amt = Math.min(otherTotal, running);
-            bars.push({ name: "Other", base: running - amt, value: amt, colorType: "expense" });
-            running -= amt;
-          }
-          const net = Math.max(0, running);
-          bars.push({ name: "Net", base: 0, value: net, colorType: net > 0 ? "savings" : "deficit" });
-          const COLOR_MAP: Record<string, string> = { income: "#10b981", expense: "#ef4444", savings: "#6366f1", deficit: "#f97316" };
-          const WaterfallTooltip = ({ active, payload, label }: ChartTooltipProps) => {
-            if (!active || !payload?.length) return null;
-            const vis = payload.find((p: { dataKey?: unknown }) => p.dataKey === "value");
-            if (!vis) return null;
-            return (
-              <div style={{ ...CHART_TOOLTIP_STYLE, padding: "10px 14px" }}>
-                <p className="font-bold text-gray-800 dark:text-gray-100 text-sm mb-1">{label}</p>
-                <p className="text-xs font-semibold" style={{ color: COLOR_MAP[String(vis.payload?.colorType) as keyof typeof COLOR_MAP] }}>{fmt(vis.value ?? 0)}</p>
-              </div>
-            );
-          };
+          const COLOR_MAP = { income: "#10b981", expense: "#ef4444", saved: "#6366f1", overspent: "#f97316" };
+          const rows = cashFlowRows(grossIncome, summary.totalExpenses, categoryBreakdown);
+          const last = rows[rows.length - 1];
           return (
-            <Card title="Cash Flow Waterfall" subtitle="Where your income goes — from gross income down to net savings" accentColor="#6366f1">
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={bars} barCategoryGap="25%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} tickFormatter={(v: number) => `${currencySymbol()}${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip content={WaterfallTooltip} />
-                  <Bar dataKey="base" stackId="wf" fill="transparent" />
-                  <Bar dataKey="value" stackId="wf" radius={[4, 4, 0, 0]} name="Amount">
-                    {bars.map((b, i) => <Cell key={i} fill={COLOR_MAP[b.colorType]} />)}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+            <Card title="Cash Flow Waterfall" subtitle="Where your income goes, from what came in down to what's left" accentColor="#6366f1">
+              <NamedBars rows={rows.map((r) => ({ ...r, color: COLOR_MAP[r.kind] }))} format={fmt} />
               <div className="mt-4 flex gap-5 flex-wrap">
-                {[{ label: "Income", color: "#10b981" }, { label: "Expenses", color: "#ef4444" }, { label: "Net Savings", color: "#6366f1" }].map(item => (
+                {[{ label: "Income", color: "#10b981" }, { label: "Expenses", color: "#ef4444" }, { label: last.name, color: COLOR_MAP[last.kind] }].map(item => (
                   <div key={item.label} className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                     <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: item.color }} />
                     {item.label}
